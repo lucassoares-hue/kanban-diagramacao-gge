@@ -68,6 +68,32 @@
         <span>Performance</span>
       </button>
 
+      <!-- Celular: Relatórios e Performance reunidos num menu compacto (⋯). Só aparece no
+           Resumo/Performance (mesma regra dos botões acima) e só em telas pequenas (CSS). -->
+      <div class="menu-mobile-wrap" id="menu-mobile-wrap" hidden>
+        <!-- Acesso direto à Performance dos Núcleos (mesma navegação do botão Performance) -->
+        <button type="button" id="btn-performance-mobile" class="btn-menu-mobile btn-performance-mobile" aria-label="Performance dos Núcleos" title="Performance dos Núcleos">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        </button>
+        <button type="button" id="btn-menu-mobile" class="btn-menu-mobile" aria-label="Abrir menu de relatórios" title="Relatórios" aria-haspopup="menu" aria-expanded="false" aria-controls="menu-navegacao-mobile">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+        </button>
+        <div class="menu-relatorios menu-navegacao-mobile" id="menu-navegacao-mobile" role="menu" aria-label="Relatórios" hidden>
+          <p class="menu-mobile-grupo" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+            Relatórios
+          </p>
+          <button type="button" class="menu-relatorios-item menu-mobile-item" role="menuitem" data-relatorio="colecao">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+            <span><strong>Performance por Coleção</strong><small>Relatório consolidado por coleção.</small></span>
+          </button>
+          <button type="button" class="menu-relatorios-item menu-mobile-item" role="menuitem" data-relatorio="individual">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            <span><strong>Performance Individual</strong><small>Relatório por diagramador.</small></span>
+          </button>
+        </div>
+      </div>
+
       <!-- Alternância de tema (só nas seções operacionais dos diagramadores) -->
       <button type="button" id="btn-tema-operacional" class="btn-tema-operacional" aria-label="Ativar modo escuro" title="Ativar modo escuro" aria-pressed="false" hidden>
         <svg class="icone-tema icone-tema-lua" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
@@ -399,6 +425,8 @@
             <tbody id="perf-tabela-corpo"></tbody>
           </table>
         </div>
+        <!-- Celular: a mesma tabela como lista expansível por diagramador -->
+        <div class="perf-lista-mobile" id="perf-lista-mobile"></div>
       </section>
 
       <!-- ===================== MAPA DE CALOR: CONCLUSÕES POR DIA ===================== -->
@@ -517,6 +545,14 @@
           </select>
         </label>
       </div>
+    </section>
+
+    <!-- ===================== CELULAR: DIAGRAMADORES EM CARTÕES ===================== -->
+    <!-- Só aparece em telas pequenas (CSS). Tocar num cartão abre o painel inferior com as
+         MESMAS linhas da tabela abaixo (movidas, não copiadas): mesmos campos e salvamento. -->
+    <section class="diag-mobile" id="diag-mobile" aria-labelledby="diag-mobile-titulo">
+      <h2 class="diag-mobile-titulo" id="diag-mobile-titulo">Diagramadores</h2>
+      <div class="diag-mobile-lista" id="diag-mobile-lista"></div>
     </section>
 
     <!-- ===================== TABELA OPERACIONAL DO NÚCLEO ===================== -->
@@ -666,6 +702,81 @@
   </div>
 
   <!-- ===================== MODAL: DETALHE DE UMA CÉLULA DO MAPA DE CALOR ===================== -->
+  <!-- ===================== PERFORMANCE: ANÁLISE DO DIAGRAMADOR (somente consulta) ===================== -->
+  <!-- Desktop: painel lateral direito. Celular: painel inferior quase em tela cheia (CSS). -->
+  <div id="analise-diagramador" class="analise-overlay oculto">
+    <aside class="analise-painel" role="dialog" aria-modal="true" aria-labelledby="analise-titulo">
+      <div class="analise-topo">
+        <h2 id="analise-titulo">Análise do diagramador</h2>
+        <button type="button" class="btn-fechar" id="btn-fechar-analise" aria-label="Fechar análise do diagramador">&times;</button>
+      </div>
+      <div class="analise-conteudo" id="analise-conteudo"></div>
+    </aside>
+  </div>
+
+  <!-- ===================== CELULAR: DETALHES DA ATIVIDADE (KANBAN VISUAL) ===================== -->
+  <!-- Somente consulta: mostra os dados da demanda em memória; nenhum campo editável -->
+  <div id="kanban-detalhe" class="diag-painel-overlay oculto">
+    <div class="diag-painel kanban-detalhe" role="dialog" aria-modal="true" aria-labelledby="kanban-detalhe-titulo">
+      <div class="diag-painel-topo">
+        <span class="diag-painel-alca" aria-hidden="true"></span>
+        <h2 id="kanban-detalhe-titulo">Detalhes da atividade</h2>
+        <button type="button" class="btn-fechar" id="btn-fechar-kanban-detalhe" aria-label="Fechar detalhes da atividade">&times;</button>
+      </div>
+      <div class="diag-painel-conteudo kanban-detalhe-conteudo" id="kanban-detalhe-conteudo"></div>
+    </div>
+  </div>
+
+  <!-- ===================== CELULAR: PAINEL INFERIOR DO DIAGRAMADOR ===================== -->
+  <!-- Abaixo dos modais (z-index menor): Atividades, confirmação do FIM e Férias abrem por cima -->
+  <div id="diag-painel" class="diag-painel-overlay oculto">
+    <div class="diag-painel" role="dialog" aria-modal="true" aria-labelledby="diag-painel-titulo">
+      <div class="diag-painel-topo">
+        <span class="diag-painel-alca" aria-hidden="true"></span>
+        <h2 id="diag-painel-titulo">Detalhes do diagramador</h2>
+        <button type="button" class="btn-fechar" id="btn-fechar-diag-painel" aria-label="Fechar detalhes do diagramador">&times;</button>
+      </div>
+      <div class="diag-painel-pessoa" id="diag-painel-pessoa"></div>
+      <div class="diag-painel-conteudo" id="diag-painel-conteudo">
+        <table class="tabela-nucleo diag-painel-tabela">
+          <tbody id="diag-painel-corpo"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== MODAL: CALENDÁRIO INDIVIDUAL (MAPA DE CALOR — MOBILE) ===================== -->
+  <div id="modal-calendario-mapa" class="modal-overlay modal-relatorio-overlay oculto" role="dialog" aria-modal="true" aria-labelledby="modal-calendario-mapa-titulo">
+    <div class="modal modal-calendario-mapa">
+      <div class="modal-header mapa-detalhe-cabecalho">
+        <h2 id="modal-calendario-mapa-titulo">Calendário de atividades</h2>
+        <button type="button" class="btn-fechar" id="btn-fechar-calendario-mapa" aria-label="Fechar calendário">&times;</button>
+      </div>
+      <div class="cal-mapa-conteudo" id="cal-mapa-conteudo">
+        <div class="cal-mapa-info">
+          <strong class="cal-mapa-nome" id="cal-mapa-nome"></strong>
+          <span class="cal-mapa-nucleo" id="cal-mapa-nucleo"></span>
+          <span class="cal-mapa-total" id="cal-mapa-total"></span>
+        </div>
+        <div class="cal-mapa-navegacao">
+          <button type="button" class="cal-mapa-nav" id="btn-cal-mapa-anterior" aria-label="Mês anterior">&#8249;</button>
+          <span class="cal-mapa-mes" id="cal-mapa-mes" aria-live="polite"></span>
+          <button type="button" class="cal-mapa-nav" id="btn-cal-mapa-proximo" aria-label="Próximo mês">&#8250;</button>
+        </div>
+        <div class="cal-mapa-grade" id="cal-mapa-grade" role="grid" aria-label="Dias do mês"></div>
+        <ul class="cal-mapa-legenda" aria-label="Legenda">
+          <li><span class="cal-mapa-amostra cal-mapa-amostra-azul"></span>Concluídas (nº de entregas)</li>
+          <li><span class="cal-mapa-amostra perf-mapa-execucao"></span>Em atividade</li>
+          <li><span class="cal-mapa-amostra perf-mapa-sem-registro"></span>Sem registros</li>
+          <li><span class="cal-mapa-amostra perf-mapa-fim-de-semana"></span>Fim de semana ou dia futuro</li>
+          <li><span class="cal-mapa-amostra perf-mapa-ferias"></span>Férias</li>
+          <li><span class="cal-mapa-selo">FER</span>Feriado oficial</li>
+        </ul>
+        <p class="cal-mapa-dica">Toque num dia azul ou verde para ver as atividades.</p>
+      </div>
+    </div>
+  </div>
+
   <div id="modal-mapa-detalhe" class="modal-overlay modal-relatorio-overlay oculto" role="dialog" aria-modal="true" aria-labelledby="modal-mapa-detalhe-titulo">
     <div class="modal modal-mapa-detalhe">
       <div class="modal-header mapa-detalhe-cabecalho">

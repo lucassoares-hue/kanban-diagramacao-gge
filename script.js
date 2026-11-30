@@ -1758,6 +1758,7 @@ function renderizarTabela() {
 
     const adicionarLinha = (demanda, slotDaLinhaVazia) => {
       const linha = document.createElement("tr");
+      linha.dataset.diagramador = nomeDiagramador; // usado pelo painel do celular
 
       // Primeira linha de cada bloco: recebe classe de início de grupo (todos os blocos)
       if (primeiraLinhaDoBloco) {
@@ -1859,7 +1860,150 @@ function renderizarTabela() {
     if (ultimaLinha) ultimaLinha.classList.add("fim-bloco");
   });
 
+  renderizarDiagramadoresMobile(diagramadores);
   atualizarContadores();
+}
+
+// ===================== CELULAR: CARTÕES + PAINEL INFERIOR DO DIAGRAMADOR ===================== //
+// Só apresentação. O painel NÃO cria campos: move para dentro dele as próprias <tr> da tabela
+// do diagramador escolhido (mesmos elementos, mesmos eventos, mesmo contexto), e a célula com
+// foto/nome/botão Férias. Assim há um único conjunto de campos editáveis (nenhuma gravação
+// duplicada) e criar/editar/atividades/FIM/excluir/férias seguem exatamente o fluxo atual.
+// Ao fechar, as linhas voltam para o lugar delas na tabela. Se a tabela for redesenhada
+// com o painel aberto (ex.: depois de um salvamento), as linhas novas são trazidas de novo.
+let diagPainelNome = null;       // diagramador exibido no painel (null = fechado)
+let diagPainelOrigemFoco = null; // cartão que abriu o painel
+
+const ROTULOS_CAMPOS_PAINEL = ["Ano", "Módulo", "Frente", "Atividade", "Início", "Previsto", "Pausa/Prioridade", "Fim", "Status", "Ações"];
+
+function renderizarDiagramadoresMobile(diagramadores) {
+  const lista = document.getElementById("diag-mobile-lista");
+  if (!lista) return;
+  lista.textContent = "";
+  diagramadores.forEach((nome) => {
+    const cartao = document.createElement("button");
+    cartao.type = "button";
+    cartao.className = "diag-mobile-cartao";
+    cartao.dataset.nome = nome;
+    cartao.setAttribute("aria-label", `Abrir demandas de ${nome}`);
+    const textos = document.createElement("span");
+    textos.className = "diag-mobile-textos";
+    const nomeEl = document.createElement("span");
+    nomeEl.className = "diag-mobile-nome";
+    nomeEl.textContent = nome;
+    textos.appendChild(nomeEl);
+    const estadoFerias = feriasOperacional() ? obterEstadoFeriasDiagramador(nome) : "normal";
+    if (estadoFerias !== "normal") {
+      const selo = document.createElement("span");
+      selo.className = `diag-mobile-ferias diag-mobile-ferias-${estadoFerias}`;
+      selo.textContent = estadoFerias === "em-ferias" ? "Em férias" : "Férias programadas";
+      textos.appendChild(selo);
+    }
+    cartao.append(criarAvatarPerformance(nome), textos);
+    if (nome === diagPainelNome) cartao.classList.add("selecionado");
+    lista.appendChild(cartao);
+  });
+  if (!diagramadores.length) {
+    const vazio = document.createElement("p");
+    vazio.className = "diag-mobile-vazio";
+    vazio.textContent = "Nenhum diagramador para os filtros selecionados.";
+    lista.appendChild(vazio);
+  }
+  // painel aberto: a tabela acabou de ser redesenhada -> traz as linhas novas
+  if (diagPainelNome) {
+    if (diagramadores.includes(diagPainelNome)) moverLinhasParaPainel(diagPainelNome);
+    else fecharPainelDiagramador();
+  }
+}
+
+// Devolve à tabela as linhas que estão no painel (se a tabela não foi redesenhada nesse meio tempo)
+function devolverLinhasDoPainel() {
+  const corpoPainel = document.getElementById("diag-painel-corpo");
+  const pessoa = document.getElementById("diag-painel-pessoa");
+  const marcador = document.getElementById("diag-painel-marcador");
+  if (marcador && marcador.isConnected) {
+    [...corpoPainel.children].forEach((tr) => marcador.parentNode.insertBefore(tr, marcador));
+    const celula = marcador.parentNode.querySelector(`tr[data-diagramador="${CSS.escape(marcador.dataset.nome)}"] td.td-diagramador`);
+    const wrapper = pessoa.querySelector(".tabela-diagramador");
+    if (celula && wrapper) celula.appendChild(wrapper);
+    marcador.remove();
+  }
+  corpoPainel.textContent = "";  // linhas antigas (tabela já redesenhada) são descartadas
+  pessoa.textContent = "";
+}
+
+function moverLinhasParaPainel(nome) {
+  devolverLinhasDoPainel();
+  const corpo = document.getElementById("corpo-tabela-nucleo");
+  const linhas = [...corpo.querySelectorAll(":scope > tr")].filter((tr) => tr.dataset.diagramador === nome);
+  if (!linhas.length) return;
+  const marcador = document.createElement("tr");
+  marcador.id = "diag-painel-marcador";
+  marcador.hidden = true;
+  marcador.dataset.nome = nome;
+  corpo.insertBefore(marcador, linhas[0]);
+  const corpoPainel = document.getElementById("diag-painel-corpo");
+  linhas.forEach((tr) => {
+    let i = 0;
+    [...tr.children].forEach((td) => {
+      if (td.classList.contains("td-diagramador")) return;
+      td.dataset.rotulo = ROTULOS_CAMPOS_PAINEL[i++] || "";
+    });
+    corpoPainel.appendChild(tr);
+  });
+  // foto + nome + botão Férias: o MESMO elemento da tabela (mesmos eventos)
+  const wrapper = linhas[0].querySelector("td.td-diagramador .tabela-diagramador");
+  if (wrapper) document.getElementById("diag-painel-pessoa").appendChild(wrapper);
+}
+
+function abrirPainelDiagramador(nome, origem) {
+  const overlay = document.getElementById("diag-painel");
+  if (!overlay) return;
+  diagPainelNome = nome;
+  diagPainelOrigemFoco = origem || null;
+  moverLinhasParaPainel(nome);
+  document.querySelectorAll(".diag-mobile-cartao").forEach((c) => c.classList.toggle("selecionado", c.dataset.nome === nome));
+  overlay.classList.remove("oculto");
+  document.body.classList.add("diag-painel-aberto");
+  document.getElementById("diag-painel-conteudo").scrollTop = 0;
+  document.getElementById("btn-fechar-diag-painel").focus();
+}
+
+function fecharPainelDiagramador() {
+  const overlay = document.getElementById("diag-painel");
+  if (!overlay || !diagPainelNome) return;
+  // tira o foco do campo em edição ANTES de mover: o "change" pendente dispara e é salvo
+  if (overlay.contains(document.activeElement)) document.activeElement.blur();
+  const nome = diagPainelNome;
+  diagPainelNome = null;
+  devolverLinhasDoPainel();
+  overlay.classList.add("oculto");
+  document.body.classList.remove("diag-painel-aberto");
+  document.querySelectorAll(".diag-mobile-cartao").forEach((c) => c.classList.remove("selecionado"));
+  const alvo = diagPainelOrigemFoco && diagPainelOrigemFoco.isConnected ? diagPainelOrigemFoco
+    : [...document.querySelectorAll(".diag-mobile-cartao")].find((c) => c.dataset.nome === nome);
+  diagPainelOrigemFoco = null;
+  if (alvo && alvo.offsetParent !== null) alvo.focus();
+}
+
+function configurarDiagramadoresMobile() {
+  const lista = document.getElementById("diag-mobile-lista");
+  const overlay = document.getElementById("diag-painel");
+  if (!lista || !overlay) return;
+  lista.addEventListener("click", (e) => {
+    const cartao = e.target.closest ? e.target.closest(".diag-mobile-cartao") : null;
+    if (cartao) abrirPainelDiagramador(cartao.dataset.nome, cartao);
+  });
+  document.getElementById("btn-fechar-diag-painel").addEventListener("click", fecharPainelDiagramador);
+  overlay.addEventListener("click", (e) => { if (e.target === overlay) fecharPainelDiagramador(); });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || !diagPainelNome) return;
+    // com um modal aberto por cima (Atividades, FIM, Férias...), o Escape é dele
+    if (document.querySelector(".modal-overlay:not(.oculto)")) return;
+    fecharPainelDiagramador();
+  });
+  // voltou para largura de desktop com o painel aberto: devolve as linhas para a tabela
+  window.addEventListener("resize", () => { if (diagPainelNome && window.innerWidth > 600) fecharPainelDiagramador(); });
 }
 
 // ===================== ALTERNÂNCIA ENTRE TELAS ===================== //
@@ -1930,7 +2074,19 @@ function renderizarTela() {
     wrapRelatorios.hidden = telaAtual !== "resumo";
     if (telaAtual !== "resumo") abrirMenuRelatorios(false);
   }
+  // Menu compacto do celular: mesma regra (só na área gerencial)
+  const wrapMenuMobile = document.getElementById("menu-mobile-wrap");
+  if (wrapMenuMobile) {
+    wrapMenuMobile.hidden = telaAtual !== "resumo";
+    if (telaAtual !== "resumo") abrirMenuMobile(false);
+  }
   document.getElementById("tela-operacional").classList.toggle("oculto", telaAtual !== "tabela");
+  document.body.classList.toggle("tela-tabela", telaAtual === "tabela"); // só para o cabeçalho do celular
+  // cabeçalho compacto do celular: tabela operacional e Kanban Visual
+  document.body.classList.toggle("cabecalho-compacto", telaAtual === "tabela" || telaAtual === "kanban");
+  if (telaAtual !== "tabela") fecharPainelDiagramador();
+  if (telaAtual !== "kanban") fecharDetalheKanban();
+  if (telaAtual !== "resumo" || visualizacaoResumoAtiva !== "performance") fecharAnaliseDiagramador();
   atualizarEscopoTemaOperacional();
   document.getElementById("tela-kanban-visual").classList.toggle("oculto", telaAtual !== "kanban");
 
@@ -3120,7 +3276,8 @@ function criarConsultaFeriasMapa() {
   };
 }
 
-// Situação exibida: entrega real tem prioridade (azul + marca "FÉR"); sem entrega, as férias
+// Situação: entrega real tem prioridade (conta e abre o detalhamento; na tela fica âmbar com
+// "FÉRIAS" e o número de entregas); sem entrega, as férias
 // prevalecem sobre execução, feriado, fim de semana, futuro e "sem registro"
 function classificarDiaMapaCalorComFerias(conclusoes, emExecucao, dia, hoje, emFerias) {
   if (conclusoes > 0) return "concluidas";
@@ -3357,6 +3514,107 @@ function popularSeletorNucleoMapa() {
   seletor.value = nucleoMapaCalor;
 }
 
+// Célula de um dia do mapa de calor (cor, número de entregas, FÉRIAS, FER, dica e
+// aria-label). Única fonte das regras visuais: usada pelo mapa (desktop) e pelo calendário
+// individual (mobile), para que os dois mostrem exatamente a mesma coisa.
+function criarCelulaDiaMapaCalor(linha, d, hoje, maximo, consultaFerias) {
+  const qtd = linha.dias.get(d) || 0;
+  const emExecucao = linha.execucao.get(d) || 0;
+  const ferias = consultaFerias.periodo(linha.nome, d);
+  const situacao = classificarDiaMapaCalorComFerias(qtd, emExecucao, d, hoje, !!ferias);
+
+  const celula = document.createElement("span");
+  celula.className = `perf-mapa-celula perf-mapa-${situacao}`;
+
+  if (situacao === "concluidas" && ferias) {
+    // Entrega durante as férias: mesmo âmbar de todo o período, com o número real de
+    // entregas (continua contando e abrindo o detalhamento) - sem categoria separada
+    celula.classList.add("perf-mapa-ferias");
+    const numero = document.createElement("span");
+    numero.className = "perf-mapa-qtd-ferias";
+    numero.textContent = qtd;
+    celula.appendChild(numero);
+  } else if (situacao === "concluidas") {
+    const cor = obterCorMapaCalor(qtd, maximo);
+    celula.style.backgroundColor = cor.fundo;
+    if (cor.textoClaro) celula.classList.add("perf-mapa-celula-escura");
+    celula.textContent = qtd;
+  }
+  // azul e verde recebem foco (tooltip por teclado); vermelho/cinza seguem acessíveis
+  // pelo aria-label durante a navegação da tabela, sem centenas de paradas no Tab
+  if (situacao === "concluidas" || situacao === "execucao" || situacao === "ferias") celula.tabIndex = 0;
+  if (situacao === "concluidas" || situacao === "execucao") {
+    // clique / Enter / Espaço abrem a lista das atividades do dia (configurarDetalheMapaCalor)
+    celula.classList.add("perf-mapa-celula-interativa");
+    celula.setAttribute("role", "button");
+    celula.dataset.nome = linha.nome;
+    celula.dataset.dia = String(d);
+    celula.dataset.qtd = String(situacao === "concluidas" ? qtd : emExecucao);
+  }
+  // Todos os dias do período de férias recebem a mesma identificação "FÉRIAS"
+  if (ferias) {
+    const textoFerias = document.createElement("span");
+    textoFerias.className = "perf-mapa-texto-ferias";
+    textoFerias.setAttribute("aria-hidden", "true");
+    textoFerias.textContent = "FÉRIAS";
+    celula.appendChild(textoFerias);
+  }
+
+  const dataTexto = `${formatarDiaMes(d, true)} — ${NOMES_DIA_SEMANA[new Date(d).getUTCDay()]}`;
+  const feriado = obterFeriadoPernambuco(d);
+  if (feriado) {
+    // Identificação dentro da célula: selo "FER" centralizado quando não há entrega;
+    // com entrega, só um marcador discreto no canto (o número continua visível)
+    if (qtd > 0) {
+      celula.classList.add("perf-mapa-celula-feriado");
+    } else {
+      const selo = document.createElement("span");
+      selo.className = "perf-mapa-selo-fer";
+      selo.setAttribute("aria-hidden", "true");
+      selo.textContent = "FER";
+      celula.appendChild(selo);
+    }
+    // Tooltip: sem "Em atividade" (execução não colore o dia de feriado)
+    const situacaoFeriado = qtd > 0 ? "Entrega em feriado" : "Feriado";
+    celula.dataset.dica =
+      `Diagramador: ${linha.nome}\nData: ${dataTexto}\nFeriado: ${feriado.nome}\n` +
+      `Conclusões: ${qtd}\nSituação: ${situacaoFeriado}`;
+    celula.setAttribute(
+      "aria-label",
+      `${linha.nome}, ${dataTexto}: feriado, ${feriado.nome}. Conclusões: ${qtd}. Situação: ${situacaoFeriado}.`
+    );
+  } else if (ehFimDeSemana(d)) {
+    // Sábado/domingo: sem "Em atividade" nem contagem de execução no tooltip
+    const rotuloFds = qtd > 0 ? "Entregas realizadas no fim de semana" : "Fim de semana";
+    celula.dataset.dica =
+      `Diagramador: ${linha.nome}\nData: ${dataTexto}\nSituação: ${rotuloFds}\nConclusões: ${qtd}`;
+    celula.setAttribute("aria-label", `${linha.nome}, ${dataTexto}: ${rotuloFds}. Conclusões: ${qtd}.`);
+  } else {
+    const rotulo = ROTULO_SITUACAO_MAPA[situacao];
+    celula.dataset.dica =
+      `Diagramador: ${linha.nome}\nData: ${dataTexto}\nConclusões: ${qtd}\n` +
+      `Em execução: ${emExecucao}\nSituação: ${rotulo}`;
+    celula.setAttribute(
+      "aria-label",
+      `${linha.nome}, ${dataTexto}: ${rotulo}. Conclusões: ${qtd}. Em execução: ${emExecucao}.`
+    );
+  }
+  // Férias: período no tooltip; a atividade em andamento continua informada (não é apagada)
+  if (ferias) {
+    const periodoTexto = `${formatarDiaMes(ferias.inicio, true)} a ${formatarDiaMes(ferias.fim, true)}`;
+    celula.dataset.dica = celula.dataset.dica.replace(/Situação: [^\n]*/, situacao === "ferias" ? "Situação: Férias" : "$&") +
+      `\nFérias: ${periodoTexto}` + (situacao === "ferias" && emExecucao ? `\nAtividade em andamento: ${emExecucao}` : "");
+    celula.setAttribute("aria-label", `${celula.getAttribute("aria-label")} Férias de ${periodoTexto}.` +
+      (situacao === "ferias" && emExecucao ? ` Atividade em andamento: ${emExecucao}.` : ""));
+  }
+  // Dia atual: informação adicional no tooltip (a classificação não muda)
+  if (d === hoje) {
+    celula.dataset.dica = celula.dataset.dica.replace(/(Data: [^\n]*)/, "$1\nHoje");
+    celula.setAttribute("aria-label", `${celula.getAttribute("aria-label")} Hoje.`);
+  }
+  return celula;
+}
+
 // Só reconstrói o mapa quando os dados, o mês, o núcleo ou o dia atual mudaram
 let chaveMapaCalorRenderizado = null;
 
@@ -3435,104 +3693,34 @@ function renderizarMapaCalorPerformance(cache) {
     const th = document.createElement("th");
     th.scope = "row";
     th.className = "perf-mapa-nome";
-    th.textContent = linha.nome;
     th.title = `${linha.nome}: ${linha.total} concluída(s) no mês`;
+    const nomeWrap = document.createElement("span");
+    nomeWrap.className = "perf-mapa-nome-wrap";
+    const nomeTexto = document.createElement("span");
+    nomeTexto.className = "perf-mapa-nome-texto";
+    nomeTexto.textContent = linha.nome;
+    const botaoCal = document.createElement("button");
+    botaoCal.type = "button";
+    botaoCal.className = "perf-mapa-btn-calendario";
+    botaoCal.dataset.nome = linha.nome;
+    botaoCal.setAttribute("aria-label", `Ver calendário de ${linha.nome}`);
+    botaoCal.title = `Ver calendário de ${linha.nome}`;
+    botaoCal.appendChild(criarIconeCalendarioMapa());
+    const botaoAnalise = document.createElement("button");
+    botaoAnalise.type = "button";
+    botaoAnalise.className = "perf-mapa-btn-analise";
+    botaoAnalise.dataset.nome = linha.nome;
+    botaoAnalise.setAttribute("aria-label", `Ver análise de ${linha.nome}`);
+    botaoAnalise.append(criarAvatarPerformance(linha.nome), nomeTexto);
+    nomeWrap.append(botaoAnalise, botaoCal);
+    th.appendChild(nomeWrap);
+    if (analiseDiagramadorNome && normalizarNome(analiseDiagramadorNome) === normalizarNome(linha.nome)) tr.classList.add("perf-mapa-linha-selecionada");
     tr.appendChild(th);
 
     dias.forEach((d) => {
-      const qtd = linha.dias.get(d) || 0;
-      const emExecucao = linha.execucao.get(d) || 0;
-      const ferias = consultaFerias.periodo(linha.nome, d);
-      const situacao = classificarDiaMapaCalorComFerias(qtd, emExecucao, d, hoje, !!ferias);
-
       const td = document.createElement("td");
       aplicarClassesColunaMapaCalor(td, d, hoje);
-      const celula = document.createElement("span");
-      celula.className = `perf-mapa-celula perf-mapa-${situacao}`;
-
-      if (situacao === "concluidas") {
-        const cor = obterCorMapaCalor(qtd, maximo);
-        celula.style.backgroundColor = cor.fundo;
-        if (cor.textoClaro) celula.classList.add("perf-mapa-celula-escura");
-        celula.textContent = qtd;
-      }
-      // azul e verde recebem foco (tooltip por teclado); vermelho/cinza seguem acessíveis
-      // pelo aria-label durante a navegação da tabela, sem centenas de paradas no Tab
-      if (situacao === "concluidas" || situacao === "execucao" || situacao === "ferias") celula.tabIndex = 0;
-      if (situacao === "concluidas" || situacao === "execucao") {
-        // clique / Enter / Espaço abrem a lista das atividades do dia (configurarDetalheMapaCalor)
-        celula.classList.add("perf-mapa-celula-interativa");
-        celula.setAttribute("role", "button");
-        celula.dataset.nome = linha.nome;
-        celula.dataset.dia = String(d);
-        celula.dataset.qtd = String(situacao === "concluidas" ? qtd : emExecucao);
-      }
-      if (situacao === "ferias") {
-        const textoFerias = document.createElement("span");
-        textoFerias.className = "perf-mapa-texto-ferias";
-        textoFerias.setAttribute("aria-hidden", "true");
-        textoFerias.textContent = "FÉRIAS";
-        celula.appendChild(textoFerias);
-      } else if (ferias && situacao === "concluidas") {
-        const marca = document.createElement("span");
-        marca.className = "perf-mapa-marca-ferias";
-        marca.setAttribute("aria-hidden", "true");
-        marca.textContent = "FÉR";
-        celula.appendChild(marca);
-      }
-
-      const dataTexto = `${formatarDiaMes(d, true)} — ${NOMES_DIA_SEMANA[new Date(d).getUTCDay()]}`;
-      const feriado = obterFeriadoPernambuco(d);
-      if (feriado) {
-        // Identificação dentro da célula: selo "FER" centralizado quando não há entrega;
-        // com entrega, só um marcador discreto no canto (o número continua visível)
-        if (qtd > 0) {
-          celula.classList.add("perf-mapa-celula-feriado");
-        } else {
-          const selo = document.createElement("span");
-          selo.className = "perf-mapa-selo-fer";
-          selo.setAttribute("aria-hidden", "true");
-          selo.textContent = "FER";
-          celula.appendChild(selo);
-        }
-        // Tooltip: sem "Em atividade" (execução não colore o dia de feriado)
-        const situacaoFeriado = qtd > 0 ? "Entrega em feriado" : "Feriado";
-        celula.dataset.dica =
-          `Diagramador: ${linha.nome}\nData: ${dataTexto}\nFeriado: ${feriado.nome}\n` +
-          `Conclusões: ${qtd}\nSituação: ${situacaoFeriado}`;
-        celula.setAttribute(
-          "aria-label",
-          `${linha.nome}, ${dataTexto}: feriado, ${feriado.nome}. Conclusões: ${qtd}. Situação: ${situacaoFeriado}.`
-        );
-      } else if (ehFimDeSemana(d)) {
-        // Sábado/domingo: sem "Em atividade" nem contagem de execução no tooltip
-        const rotuloFds = qtd > 0 ? "Entregas realizadas no fim de semana" : "Fim de semana";
-        celula.dataset.dica =
-          `Diagramador: ${linha.nome}\nData: ${dataTexto}\nSituação: ${rotuloFds}\nConclusões: ${qtd}`;
-        celula.setAttribute("aria-label", `${linha.nome}, ${dataTexto}: ${rotuloFds}. Conclusões: ${qtd}.`);
-      } else {
-        const rotulo = ROTULO_SITUACAO_MAPA[situacao];
-        celula.dataset.dica =
-          `Diagramador: ${linha.nome}\nData: ${dataTexto}\nConclusões: ${qtd}\n` +
-          `Em execução: ${emExecucao}\nSituação: ${rotulo}`;
-        celula.setAttribute(
-          "aria-label",
-          `${linha.nome}, ${dataTexto}: ${rotulo}. Conclusões: ${qtd}. Em execução: ${emExecucao}.`
-        );
-      }
-      // Férias: período no tooltip; a atividade em andamento continua informada (não é apagada)
-      if (ferias) {
-        const periodoTexto = `${formatarDiaMes(ferias.inicio, true)} a ${formatarDiaMes(ferias.fim, true)}`;
-        celula.dataset.dica = celula.dataset.dica.replace(/Situação: [^\n]*/, situacao === "ferias" ? "Situação: Férias" : "$&") +
-          `\nFérias: ${periodoTexto}` + (situacao === "ferias" && emExecucao ? `\nAtividade em andamento: ${emExecucao}` : "");
-        celula.setAttribute("aria-label", `${celula.getAttribute("aria-label")} Férias de ${periodoTexto}.` +
-          (situacao === "ferias" && emExecucao ? ` Atividade em andamento: ${emExecucao}.` : ""));
-      }
-      // Dia atual: informação adicional no tooltip (a classificação não muda)
-      if (d === hoje) {
-        celula.dataset.dica = celula.dataset.dica.replace(/(Data: [^\n]*)/, "$1\nHoje");
-        celula.setAttribute("aria-label", `${celula.getAttribute("aria-label")} Hoje.`);
-      }
+      const celula = criarCelulaDiaMapaCalor(linha, d, hoje, maximo, consultaFerias);
       td.appendChild(celula);
       tr.appendChild(td);
     });
@@ -3710,6 +3898,396 @@ function fecharDetalheMapaCalor() {
   origemFocoDetalheMapa = null;
 }
 
+// ===================== CALENDÁRIO INDIVIDUAL (MAPA DE CALOR — MOBILE) ===================== //
+// Só leitura: usa os dados já em memória (mesmo recorte de núcleo do mapa) e as MESMAS
+// funções de célula e de detalhamento. Não grava nada e não consulta a planilha.
+const NOMES_MES_CALENDARIO = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho",
+  "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+let estadoCalendarioMapa = null; // { nome, ano, mes, origem }
+
+function criarIconeCalendarioMapa() {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("focusable", "false");
+  [["rect", { x: "3.5", y: "5", width: "17", height: "15.5", rx: "2.5" }],
+    ["path", { d: "M3.5 10h17M8 3v4M16 3v4" }]].forEach(([tag, attrs]) => {
+    const el = document.createElementNS(ns, tag);
+    Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v));
+    svg.appendChild(el);
+  });
+  return svg;
+}
+
+function renderizarCalendarioMapa() {
+  if (!estadoCalendarioMapa) return;
+  const { nome, ano, mes } = estadoCalendarioMapa;
+  const cache = obterMetricasPerformance();
+  const agoraMs = Date.now();
+  // Mesmo cálculo do mapa (mesmo núcleo, mesma escala de azul do mês)
+  const { dias, linhas, maximo, hoje } = filtrarMapaCalorPorMes(obterMapaCalorDoNucleo(cache, nucleoMapaCalor), ano, mes, agoraMs);
+  const linha = linhas.find((l) => normalizarNome(l.nome) === normalizarNome(nome)) ||
+    { nome, total: 0, dias: new Map(), execucao: new Map() };
+  const consultaFerias = criarConsultaFeriasMapa();
+
+  document.getElementById("cal-mapa-nome").textContent = nome;
+  const seletorNucleo = document.getElementById("perf-mapa-nucleo");
+  const rotuloFiltro = seletorNucleo && seletorNucleo.selectedIndex >= 0 ? seletorNucleo.options[seletorNucleo.selectedIndex].textContent : "Todos os núcleos";
+  document.getElementById("cal-mapa-nucleo").textContent = nucleoMapaCalor ? `Núcleo: ${rotuloFiltro}` : `Núcleo: ${obterNucleosOficiaisDoDiagramador(nome)} · filtro: todos os núcleos`;
+  document.getElementById("cal-mapa-mes").textContent = `${NOMES_MES_CALENDARIO[mes - 1]} de ${ano}`;
+  document.getElementById("cal-mapa-total").textContent = `${linha.total} concluída(s) no mês`;
+  document.getElementById("btn-cal-mapa-anterior").disabled = mes <= 1;
+  document.getElementById("btn-cal-mapa-proximo").disabled = mes >= 12;
+
+  const grade = document.getElementById("cal-mapa-grade");
+  grade.textContent = "";
+  ["DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SÁB"].forEach((rotulo, i) => {
+    const cab = document.createElement("div");
+    cab.className = "cal-mapa-semana" + (i === 0 || i === 6 ? " cal-mapa-semana-fds" : "");
+    cab.setAttribute("role", "columnheader");
+    cab.textContent = rotulo;
+    grade.appendChild(cab);
+  });
+  const primeiroDiaSemana = new Date(dias[0]).getUTCDay();
+  for (let i = 0; i < primeiroDiaSemana; i++) {
+    const vazio = document.createElement("div");
+    vazio.className = "cal-mapa-dia cal-mapa-dia-vazio";
+    vazio.setAttribute("aria-hidden", "true");
+    grade.appendChild(vazio);
+  }
+  dias.forEach((d) => {
+    const caixa = document.createElement("div");
+    caixa.className = "cal-mapa-dia" + (d === hoje ? " cal-mapa-hoje" : "");
+    caixa.setAttribute("role", "gridcell");
+    const numero = document.createElement("span");
+    numero.className = "cal-mapa-dia-numero";
+    numero.setAttribute("aria-hidden", "true");
+    numero.textContent = String(new Date(d).getUTCDate());
+    const celula = criarCelulaDiaMapaCalor(linha, d, hoje, maximo, consultaFerias);
+    celula.classList.add("cal-mapa-celula");
+    caixa.append(numero, celula);
+    grade.appendChild(caixa);
+  });
+}
+
+function abrirCalendarioMapa(botao) {
+  const modal = document.getElementById("modal-calendario-mapa");
+  if (!modal) return;
+  // Mês do filtro principal no momento da abertura
+  estadoCalendarioMapa = { nome: botao.dataset.nome, ano: mesMapaCalor.ano, mes: mesMapaCalor.mes, origem: botao };
+  renderizarCalendarioMapa();
+  modal.classList.remove("oculto");
+  document.getElementById("cal-mapa-conteudo").scrollTop = 0;
+  document.getElementById("btn-fechar-calendario-mapa").focus();
+}
+
+function fecharCalendarioMapa() {
+  const modal = document.getElementById("modal-calendario-mapa");
+  if (!modal || modal.classList.contains("oculto")) return;
+  modal.classList.add("oculto");
+  const origem = estadoCalendarioMapa && estadoCalendarioMapa.origem;
+  estadoCalendarioMapa = null;
+  // o mapa pode ter sido redesenhado: procura o botão do mesmo diagramador
+  let alvo = origem && document.body.contains(origem) ? origem : null;
+  if (!alvo && origem) alvo = [...document.querySelectorAll(".perf-mapa-btn-calendario")].find((b) => b.dataset.nome === origem.dataset.nome) || null;
+  if (alvo) alvo.focus();
+}
+
+function mudarMesCalendarioMapa(delta) {
+  if (!estadoCalendarioMapa) return;
+  const mes = estadoCalendarioMapa.mes + delta;
+  if (mes < 1 || mes > 12) return; // mesmo intervalo do filtro de mês (ano corrente)
+  estadoCalendarioMapa.mes = mes;
+  renderizarCalendarioMapa();
+}
+
+// ===================== ANÁLISE DO DIAGRAMADOR (MAPA DE CALOR) ===================== //
+// Somente consulta. Recorte: diagramador + mês do mapa + núcleo do filtro ("Todos" = todos).
+// Entregas = MESMA regra do Relatório Individual (calcularRelatorioPerformance: Finalizado
+// com FIM no período), sem repetir ID. T.O. = MESMA função dos relatórios (calcularTempoOperacao,
+// jornada 07:00–16:30 seg–sex menos pausas; sáb/dom só com entrega comprovada). Dia útil = 495 min.
+let analiseDiagramadorNome = null;
+let analiseOrigemFoco = null;
+const cacheAnaliseDiagramador = new Map();
+
+const FAIXAS_DURACAO_ANALISE = [
+  { rotulo: "Até 1 dia útil", curto: "≤ 1 d", ate: 1 },
+  { rotulo: "Mais de 1 até 2 dias úteis", curto: "1–2 d", ate: 2 },
+  { rotulo: "Mais de 2 até 3 dias úteis", curto: "2–3 d", ate: 3 },
+  { rotulo: "Mais de 3 até 4 dias úteis", curto: "3–4 d", ate: 4 },
+  { rotulo: "Mais de 4 dias úteis", curto: "> 4 d", ate: Infinity },
+];
+
+// 320 -> "5h 20min" | 45 -> "45min" | 120 -> "2h"
+function formatarHorasMinutosAnalise(minutos) {
+  const m = Math.round(minutos), h = Math.floor(m / 60), r = m % 60;
+  if (h && r) return `${h}h ${String(r).padStart(2, "0")}min`;
+  return h ? `${h}h` : `${r}min`;
+}
+
+function calcularAnaliseDiagramador(nome, ano, mes, chaveNucleo) {
+  const versao = obterMetricasPerformance().chave;
+  const chave = `${normalizarNome(nome)}|${ano}-${mes}|${chaveNucleo}|${versao}`;
+  if (cacheAnaliseDiagramador.has(chave)) return cacheAnaliseDiagramador.get(chave);
+  const dias = obterDiasDoMes(ano, mes);
+  const diaInicio = dias[0], diaFim = dias[dias.length - 1];
+  const doProfissional = demandas.filter((d) => normalizarNome(d.diagramador) === normalizarNome(nome));
+  const recorte = chaveNucleo ? doProfissional.filter((d) => obterChaveNucleoMapa(obterNucleoDaDemanda(d)) === chaveNucleo) : doProfissional;
+  // entregas do período (mesma regra do relatório), cada ID uma vez
+  const vistos = new Set();
+  const entregas = calcularRelatorioPerformance(recorte, diaInicio, diaFim).entregas.filter((d) => {
+    const id = String(d.id || "").trim();
+    if (!id) return true;
+    if (vistos.has(id)) return false;
+    vistos.add(id);
+    return true;
+  });
+  const finsDeSemana = obterFinsDeSemanaComEntrega(doProfissional, nome); // igual ao relatório
+  const comTO = [];
+  let semTO = 0, aproximadas = 0;
+  entregas.forEach((d) => {
+    const to = calcularTempoOperacao(d.inicio, d.fim, finsDeSemana);
+    if (to.minutos === null) { semTO += 1; return; }
+    if (to.aproximado) aproximadas += 1;
+    comTO.push({ demanda: d, minutos: to.minutos, aproximado: !!to.aproximado, texto: to.texto });
+  });
+  const soma = comTO.reduce((t, x) => t + x.minutos, 0);
+  const media = comTO.length ? soma / comTO.length : null;
+  const minutosDia = obterMinutosDiaUtil();
+  const faixas = FAIXAS_DURACAO_ANALISE.map((f) => ({ ...f, quantidade: 0 }));
+  comTO.forEach((x) => {
+    const diasUteis = x.minutos / minutosDia;
+    faixas.find((f) => diasUteis <= f.ate).quantidade += 1;
+  });
+  const top = [...comTO].sort((a, b) => b.minutos - a.minutos || String(a.demanda.id).localeCompare(String(b.demanda.id))).slice(0, 5);
+  const resultado = { nome, ano, mes, chaveNucleo, total: entregas.length, comTO: comTO.length, semTO, aproximadas, media, faixas, top, minutosDia };
+  cacheAnaliseDiagramador.set(chave, resultado);
+  return resultado;
+}
+
+function renderizarAnaliseDiagramador() {
+  const conteudo = document.getElementById("analise-conteudo");
+  if (!conteudo || !analiseDiagramadorNome) return;
+  const a = calcularAnaliseDiagramador(analiseDiagramadorNome, mesMapaCalor.ano, mesMapaCalor.mes, nucleoMapaCalor);
+  conteudo.textContent = "";
+  const el = (tag, classe, texto) => { const e = document.createElement(tag); if (classe) e.className = classe; if (texto !== undefined) e.textContent = texto; return e; };
+
+  // Identificação
+  const pessoa = el("div", "analise-pessoa");
+  const info = el("div", "analise-pessoa-info");
+  info.append(el("strong", "analise-nome", a.nome),
+    el("span", "analise-linha", `Núcleo: ${obterNucleosOficiaisDoDiagramador(a.nome)}`),
+    el("span", "analise-linha", `Período: ${NOMES_MES_CALENDARIO[a.mes - 1]} de ${a.ano}`));
+  const seletor = document.getElementById("perf-mapa-nucleo");
+  const rotuloNucleo = a.chaveNucleo && seletor && seletor.selectedIndex >= 0 ? seletor.options[seletor.selectedIndex].textContent : "Todos os núcleos";
+  info.appendChild(el("span", "analise-linha analise-filtro", `Filtro: ${rotuloNucleo}`));
+  pessoa.append(criarAvatarPerformance(a.nome), info);
+  conteudo.appendChild(pessoa);
+
+  // Cards
+  const cards = el("div", "analise-cards");
+  const card = (titulo, valor, descricao, extra) => {
+    const c = el("div", "analise-card");
+    c.append(el("span", "analise-card-titulo", titulo), el("span", "analise-card-valor", valor), el("span", "analise-card-desc", descricao));
+    if (extra) c.appendChild(el("span", "analise-card-nota", extra));
+    cards.appendChild(c);
+  };
+  card("Total de atividades", String(a.total), "Entregas realizadas no período.");
+  const mediaTexto = a.media === null ? "—" : (a.aproximadas ? "≈ " : "") + formatarHorasMinutosAnalise(a.media);
+  const notas = [];
+  if (a.aproximadas) notas.push(`${a.aproximadas} com valor aproximado (horário das pausas não definido)`);
+  if (a.semTO) notas.push(`${a.semTO} sem datas válidas, fora da média`);
+  card("Tempo médio por atividade", mediaTexto, "Média do T.O. das entregas com datas válidas.", notas.join(" · "));
+  conteudo.appendChild(cards);
+
+  if (!a.total) {
+    conteudo.appendChild(el("p", "analise-vazio", "Nenhuma atividade finalizada no período selecionado."));
+  }
+
+  // Gráfico 1: atividades que mais demoraram
+  const sec1 = el("section", "analise-secao");
+  sec1.appendChild(el("h3", "analise-secao-titulo", "Atividades que mais demoraram"));
+  if (!a.top.length) {
+    sec1.appendChild(el("p", "analise-vazio", a.total ? "Nenhuma entrega com datas válidas para calcular o T.O." : "Sem dados no período."));
+  } else {
+    const maior = a.top[0].minutos || 1;
+    const lista = el("ol", "analise-top");
+    lista.setAttribute("aria-label", "Cinco entregas com maior tempo de operação, da maior para a menor");
+    a.top.forEach((x) => {
+      const ativs = separarAtividades(x.demanda.atividade);
+      const nomeAtiv = (ativs[0] || "Atividade não informada") + (ativs.length > 1 ? ` (+${ativs.length - 1})` : "");
+      const li = el("li");
+      const botao = el("button", "analise-top-item");
+      botao.type = "button";
+      botao.dataset.id = String(x.demanda.id || "");
+      botao.dataset.etapa = "Finalizado";
+      botao._demanda = x.demanda;
+      botao.title = ativs.join(" : ") || nomeAtiv;
+      botao.setAttribute("aria-label", `${nomeAtiv}: ${x.texto}. Ver dados da demanda.`);
+      const topo = el("span", "analise-top-topo");
+      topo.append(el("span", "analise-top-nome", nomeAtiv), el("span", "analise-top-valor", x.texto));
+      const trilho = el("span", "analise-top-trilho");
+      const barra = el("span", "analise-top-barra");
+      barra.style.width = `${Math.max(2, (x.minutos / maior) * 100)}%`;
+      trilho.appendChild(barra);
+      botao.append(topo, trilho);
+      li.appendChild(botao);
+      lista.appendChild(li);
+    });
+    sec1.appendChild(lista);
+    sec1.appendChild(el("p", "analise-nota", "Toque numa barra para ver os dados completos da demanda."));
+  }
+  conteudo.appendChild(sec1);
+
+  // Gráfico 2: distribuição por duração
+  const sec2 = el("section", "analise-secao");
+  sec2.appendChild(el("h3", "analise-secao-titulo", "Distribuição das atividades por duração"));
+  if (!a.comTO) {
+    sec2.appendChild(el("p", "analise-vazio", a.total ? "Nenhuma entrega com datas válidas para calcular o T.O." : "Sem dados no período."));
+  } else {
+    const maxQ = Math.max(...a.faixas.map((f) => f.quantidade)) || 1;
+    const grafico = el("div", "analise-dist");
+    grafico.setAttribute("role", "img");
+    grafico.setAttribute("aria-label", "Entregas por faixa de duração: " + a.faixas.map((f) => `${f.rotulo}, ${f.quantidade}`).join("; ") + ".");
+    a.faixas.forEach((f) => {
+      const col = el("div", "analise-dist-col");
+      col.title = `${f.rotulo}: ${f.quantidade}`;
+      const area = el("div", "analise-dist-area");
+      const valor = el("span", "analise-dist-valor", String(f.quantidade));
+      const barra = el("span", "analise-dist-barra");
+      barra.style.height = `${(f.quantidade / maxQ) * 100}%`;
+      area.append(valor, barra);
+      col.append(area, el("span", "analise-dist-rotulo", f.curto));
+      grafico.appendChild(col);
+    });
+    sec2.appendChild(grafico);
+    sec2.appendChild(el("p", "analise-nota", `1 dia útil = ${formatarDuracaoOperacao(a.minutosDia)} de jornada. Faixas: até 1 d; mais de 1 até 2; mais de 2 até 3; mais de 3 até 4; mais de 4 dias úteis. Total: ${a.comTO} entrega(s) com T.O. válido.`));
+  }
+  conteudo.appendChild(sec2);
+
+  // Resumo do período (somente fatos calculados)
+  const sec3 = el("section", "analise-secao analise-resumo");
+  sec3.appendChild(el("h3", "analise-secao-titulo", "Resumo do período"));
+  const frases = [];
+  if (!a.total) frases.push("Nenhuma atividade finalizada no período selecionado.");
+  else {
+    frases.push(`${a.total} atividade(s) finalizada(s) em ${NOMES_MES_CALENDARIO[a.mes - 1].toLowerCase()} de ${a.ano}.`);
+    if (a.comTO) {
+      const ate2 = a.faixas[0].quantidade + a.faixas[1].quantidade;
+      frases.push(`${formatarPercentual(calcularPercentual(ate2, a.comTO))} das atividades com T.O. válido tiveram duração de até 2 dias úteis (${ate2} de ${a.comTO}).`);
+      frases.push(`Tempo médio de operação: ${mediaTexto}. Maior duração registrada: ${a.top[0].texto}.`);
+    }
+    if (a.semTO) frases.push(`${a.semTO} entrega(s) sem datas válidas de Início/Fim não entram na média nem nos gráficos de duração.`);
+    if (a.aproximadas) frases.push(`${a.aproximadas} duração(ões) são aproximadas (≈), pois o horário das pausas não está definido.`);
+  }
+  frases.forEach((f) => sec3.appendChild(el("p", "analise-frase", f)));
+  conteudo.appendChild(sec3);
+}
+
+function abrirAnaliseDiagramador(nome, origem) {
+  const overlay = document.getElementById("analise-diagramador");
+  if (!overlay) return;
+  analiseDiagramadorNome = nome;
+  analiseOrigemFoco = origem || null;
+  renderizarAnaliseDiagramador();
+  document.querySelectorAll(".perf-mapa-tabela tbody tr").forEach((tr) => {
+    const b = tr.querySelector(".perf-mapa-btn-analise");
+    tr.classList.toggle("perf-mapa-linha-selecionada", !!b && b.dataset.nome === nome);
+  });
+  overlay.classList.remove("oculto");
+  document.body.classList.add("analise-aberta");
+  document.getElementById("analise-conteudo").scrollTop = 0;
+  document.getElementById("btn-fechar-analise").focus();
+}
+
+function fecharAnaliseDiagramador() {
+  const overlay = document.getElementById("analise-diagramador");
+  if (!overlay || overlay.classList.contains("oculto")) return;
+  overlay.classList.add("oculto");
+  document.body.classList.remove("analise-aberta");
+  const nome = analiseDiagramadorNome;
+  analiseDiagramadorNome = null;
+  document.querySelectorAll(".perf-mapa-linha-selecionada").forEach((tr) => tr.classList.remove("perf-mapa-linha-selecionada"));
+  const alvo = analiseOrigemFoco && analiseOrigemFoco.isConnected ? analiseOrigemFoco
+    : [...document.querySelectorAll(".perf-mapa-btn-analise")].find((b) => b.dataset.nome === nome);
+  analiseOrigemFoco = null;
+  if (alvo) alvo.focus();
+}
+
+function configurarAnaliseDiagramador() {
+  const container = document.getElementById("perf-mapa-calor");
+  const overlay = document.getElementById("analise-diagramador");
+  if (!container || !overlay) return;
+  container.addEventListener("click", (e) => {
+    const botao = e.target.closest ? e.target.closest(".perf-mapa-btn-analise") : null;
+    if (botao) abrirAnaliseDiagramador(botao.dataset.nome, botao);
+  });
+  document.getElementById("btn-fechar-analise").addEventListener("click", fecharAnaliseDiagramador);
+  overlay.addEventListener("click", (e) => { if (e.target === overlay) fecharAnaliseDiagramador(); });
+  // barra do gráfico -> dados completos da demanda (painel de consulta já existente)
+  document.getElementById("analise-conteudo").addEventListener("click", (e) => {
+    const item = e.target.closest ? e.target.closest(".analise-top-item") : null;
+    if (item) abrirDetalheKanban(item);
+  });
+  // Captura: com os detalhes da demanda abertos por cima, o Escape fecha só eles
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || overlay.classList.contains("oculto")) return;
+    const detalhe = document.getElementById("kanban-detalhe");
+    if (detalhe && !detalhe.classList.contains("oculto")) return;
+    if (document.querySelector(".modal-overlay:not(.oculto)")) return;
+    fecharAnaliseDiagramador();
+  }, true);
+}
+
+function configurarCalendarioMapa() {
+  const container = document.getElementById("perf-mapa-calor");
+  const modal = document.getElementById("modal-calendario-mapa");
+  if (!container || !modal) return;
+  configurarAnaliseDiagramador();
+  container.addEventListener("click", (e) => {
+    const botao = e.target.closest ? e.target.closest(".perf-mapa-btn-calendario") : null;
+    if (botao) abrirCalendarioMapa(botao);
+  });
+  const grade = document.getElementById("cal-mapa-grade");
+  const interativa = (alvo) => {
+    const c = alvo && alvo.closest ? alvo.closest(".perf-mapa-celula") : null;
+    return c && c.classList.contains("perf-mapa-celula-interativa") ? c : null;
+  };
+  grade.addEventListener("click", (e) => { const c = interativa(e.target); if (c) abrirDetalheMapaCalor(c); });
+  grade.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    const c = interativa(e.target);
+    if (!c) return;
+    e.preventDefault();
+    abrirDetalheMapaCalor(c);
+  });
+  document.getElementById("btn-fechar-calendario-mapa").addEventListener("click", fecharCalendarioMapa);
+  document.getElementById("btn-cal-mapa-anterior").addEventListener("click", () => mudarMesCalendarioMapa(-1));
+  document.getElementById("btn-cal-mapa-proximo").addEventListener("click", () => mudarMesCalendarioMapa(1));
+  modal.addEventListener("click", (e) => { if (e.target === modal) fecharCalendarioMapa(); });
+  // Captura: roda antes do Escape do detalhamento. Com o detalhamento aberto, o Escape
+  // fecha só ele (o usuário volta ao calendário); sem ele, fecha o calendário.
+  document.addEventListener("keydown", (e) => {
+    if (modal.classList.contains("oculto")) return;
+    const detalheAberto = !document.getElementById("modal-mapa-detalhe").classList.contains("oculto");
+    if (detalheAberto) return;
+    if (e.key === "Escape") { fecharCalendarioMapa(); return; }
+    if (e.key === "Tab") {
+      // foco preso dentro do calendário
+      const focaveis = [...modal.querySelectorAll("button:not(:disabled), [tabindex='0']")].filter((el) => el.offsetParent !== null);
+      if (!focaveis.length) return;
+      const primeiro = focaveis[0], ultimo = focaveis[focaveis.length - 1];
+      if (e.shiftKey && document.activeElement === primeiro) { e.preventDefault(); ultimo.focus(); }
+      else if (!e.shiftKey && document.activeElement === ultimo) { e.preventDefault(); primeiro.focus(); }
+    }
+  }, true);
+  // Saiu do mobile com o calendário aberto: fecha (o desktop não tem o botão)
+  window.addEventListener("resize", () => {
+    if (!modal.classList.contains("oculto") && window.innerWidth > 600) fecharCalendarioMapa();
+  });
+}
+
 function configurarDetalheMapaCalor() {
   const container = document.getElementById("perf-mapa-calor");
   const modal = document.getElementById("modal-mapa-detalhe");
@@ -3730,6 +4308,7 @@ function configurarDetalheMapaCalor() {
     abrirDetalheMapaCalor(celula);
   });
   document.getElementById("btn-fechar-mapa-detalhe").addEventListener("click", fecharDetalheMapaCalor);
+  configurarCalendarioMapa();
   modal.addEventListener("click", (e) => { if (e.target === modal) fecharDetalheMapaCalor(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") fecharDetalheMapaCalor(); });
 }
@@ -3762,6 +4341,7 @@ function configurarTooltipMapaCalor() {
       nucleoMapaCalor = seletorNucleo.value;
       esconder();
       renderizarMapaCalorPerformance(obterMetricasPerformance());
+      if (analiseDiagramadorNome) renderizarAnaliseDiagramador();
     });
   }
 
@@ -3775,6 +4355,7 @@ function configurarTooltipMapaCalor() {
       mesMapaCalor = { ano: obterMesAnoAtualOperacional().ano, mes };
       esconder();
       renderizarMapaCalorPerformance(obterMetricasPerformance());
+      if (analiseDiagramadorNome) renderizarAnaliseDiagramador();
     });
   }
 
@@ -4167,10 +4748,109 @@ function renderizarRankingPerformance(porDiagramador) {
   renderizarBarrasHorizontais(container, itens, "Nenhuma atividade concluída até o momento.");
 }
 
+// Avatar compacto (foto oficial da LISTAS ou iniciais), para as listas mobile da Performance
+function criarAvatarPerformance(nome) {
+  const caixa = document.createElement("span");
+  caixa.className = "perf-avatar";
+  caixa.setAttribute("aria-hidden", "true");
+  const iniciais = obterIniciaisNome(nome);
+  const url = obterFotoDiagramador(nome);
+  if (url) {
+    const img = document.createElement("img");
+    img.src = url;
+    img.alt = "";
+    img.loading = "lazy";
+    img.referrerPolicy = "no-referrer";
+    img.addEventListener("error", () => { caixa.textContent = iniciais; caixa.classList.add("perf-avatar-iniciais"); }, { once: true });
+    caixa.appendChild(img);
+  } else {
+    caixa.textContent = iniciais;
+    caixa.classList.add("perf-avatar-iniciais");
+  }
+  return caixa;
+}
+
+// Profissional expandido na lista mobile (um por vez; sobrevive a re-renderizações)
+let perfListaMobileAberto = null;
+
+// Lista expansível (celular): uma linha por diagramador, na MESMA ordem da tabela, com os
+// MESMOS valores das colunas (rótulos lidos do cabeçalho). Só apresentação, sem consultas.
+function renderizarListaMobilePerformance(linhas) {
+  const lista = document.getElementById("perf-lista-mobile");
+  if (!lista) return;
+  lista.textContent = "";
+  if (!linhas) return;
+  const rotulos = [...document.querySelectorAll("#perf-tabela thead th")].map((th) => th.textContent.trim());
+  if (!linhas.some((l) => l.nome === perfListaMobileAberto)) perfListaMobileAberto = null;
+  linhas.forEach(({ nome, celulas }, i) => {
+    const item = document.createElement("div");
+    item.className = "perf-lista-item";
+    const idPainel = `perf-lista-painel-${i}`;
+    const botao = document.createElement("button");
+    botao.type = "button";
+    botao.className = "perf-lista-botao";
+    botao.setAttribute("aria-controls", idPainel);
+    botao.dataset.nome = nome;
+    const texto = document.createElement("span");
+    texto.className = "perf-lista-nome";
+    texto.textContent = nome;
+    const seta = document.createElement("span");
+    seta.className = "perf-lista-seta";
+    seta.setAttribute("aria-hidden", "true");
+    botao.append(criarAvatarPerformance(nome), texto, seta);
+
+    const painel = document.createElement("dl");
+    painel.className = "perf-lista-painel";
+    painel.id = idPainel;
+    celulas.slice(1).forEach(({ conteudo, destaque }, k) => {
+      const par = document.createElement("div");
+      par.className = "perf-lista-dado" + (destaque ? ` perf-lista-dado-${destaque}` : "");
+      const dt = document.createElement("dt");
+      dt.textContent = rotulos[k + 1] || "";
+      const dd = document.createElement("dd");
+      if (conteudo instanceof Node) dd.appendChild(conteudo.cloneNode(true));
+      else dd.textContent = conteudo;
+      par.append(dt, dd);
+      painel.appendChild(par);
+    });
+    const aberto = nome === perfListaMobileAberto;
+    botao.setAttribute("aria-expanded", String(aberto));
+    painel.hidden = !aberto;
+    item.classList.toggle("aberto", aberto);
+    item.append(botao, painel);
+    lista.appendChild(item);
+  });
+}
+
+function configurarListaMobilePerformance() {
+  const lista = document.getElementById("perf-lista-mobile");
+  if (!lista) return;
+  lista.addEventListener("click", (e) => {
+    const botao = e.target.closest ? e.target.closest(".perf-lista-botao") : null;
+    if (!botao) return;
+    const abrir = botao.getAttribute("aria-expanded") !== "true";
+    // fecha o que estiver aberto (só um por vez)
+    lista.querySelectorAll(".perf-lista-item.aberto").forEach((it) => {
+      it.classList.remove("aberto");
+      it.querySelector(".perf-lista-botao").setAttribute("aria-expanded", "false");
+      it.querySelector(".perf-lista-painel").hidden = true;
+    });
+    perfListaMobileAberto = abrir ? botao.dataset.nome : null;
+    if (abrir) {
+      const item = botao.parentElement;
+      item.classList.add("aberto");
+      botao.setAttribute("aria-expanded", "true");
+      item.querySelector(".perf-lista-painel").hidden = false;
+    }
+  });
+}
+
 function renderizarTabelaPerformance(porDiagramador) {
   const corpo = document.getElementById("perf-tabela-corpo");
   if (!corpo) return;
   corpo.innerHTML = "";
+  const listaMobile = document.getElementById("perf-lista-mobile");
+  if (listaMobile) listaMobile.textContent = "";
 
   if (!porDiagramador || !porDiagramador.length) {
     const linha = document.createElement("tr");
@@ -4180,6 +4860,12 @@ function renderizarTabelaPerformance(porDiagramador) {
     celula.textContent = porDiagramador ? "Nenhum diagramador cadastrado na aba LISTAS." : MSG_LISTAS_INDISPONIVEL;
     linha.appendChild(celula);
     corpo.appendChild(linha);
+    if (listaMobile) {
+      const vazio = document.createElement("p");
+      vazio.className = "perf-vazio";
+      vazio.textContent = celula.textContent;
+      listaMobile.appendChild(vazio);
+    }
     return;
   }
 
@@ -4202,6 +4888,7 @@ function renderizarTabelaPerformance(porDiagramador) {
     return span;
   };
 
+  const linhasLista = [];
   ordenadas.forEach((d) => {
     const linha = document.createElement("tr");
     const celulas = [
@@ -4216,6 +4903,10 @@ function renderizarTabelaPerformance(porDiagramador) {
       { conteudo: d.pctAtrasado === null ? "–" : chip(formatarPercentual(d.pctAtrasado), "perf-chip-atraso") },
       { conteudo: formatarPercentual(d.pctParticipacao) },
     ];
+    // destaques discretos na lista mobile (mesmos valores da tabela)
+    celulas[5].destaque = "prazo";
+    celulas[6].destaque = "atraso";
+    linhasLista.push({ nome: d.nome, celulas });
     celulas.forEach(({ conteudo, classe }) => {
       const td = document.createElement("td");
       if (classe) td.className = classe;
@@ -4226,6 +4917,8 @@ function renderizarTabelaPerformance(porDiagramador) {
     corpo.appendChild(linha);
   });
 
+  renderizarListaMobilePerformance(linhasLista);
+
   // Indica a coluna ordenada para leitores de tela
   document.querySelectorAll("#perf-tabela thead th").forEach((th) => {
     const ativa = th.dataset.coluna === coluna;
@@ -4235,6 +4928,7 @@ function renderizarTabelaPerformance(porDiagramador) {
 
 // Cabeçalhos clicáveis (botões, acessíveis por teclado) para ordenar a tabela
 function configurarOrdenacaoTabelaPerformance() {
+  configurarListaMobilePerformance();
   document.querySelectorAll("#perf-tabela thead th[data-coluna]").forEach((th) => {
     const botao = document.createElement("button");
     botao.type = "button";
@@ -4290,6 +4984,12 @@ function atualizarVisualizacaoResumoAtiva() {
   if (botaoPerformance) {
     if (aba === "performance") botaoPerformance.setAttribute("aria-current", "page");
     else botaoPerformance.removeAttribute("aria-current");
+  }
+  const botaoPerformanceMobile = document.getElementById("btn-performance-mobile");
+  if (botaoPerformanceMobile) {
+    botaoPerformanceMobile.classList.toggle("ativo", aba === "performance");
+    if (aba === "performance") botaoPerformanceMobile.setAttribute("aria-current", "page");
+    else botaoPerformanceMobile.removeAttribute("aria-current");
   }
   // Os botões "Kanban Visual Geral" e "Equipe de Diagramação" saíram do Resumo; as
   // visões continuam existindo (a Equipe é aberta pelo portal), por isso o ?.
@@ -5211,11 +5911,11 @@ function renderizarKanbanVisual() {
       (statusEhPrioridade(d.status) || PRIORIDADES_ALTA.includes(d.prioridade))
   );
 
-  preencherColunaKanban("kanban-coluna-backlog", backlog);
-  preencherColunaKanban("kanban-coluna-emprocesso", emProcesso);
-  preencherColunaKanban("kanban-coluna-pausado", pausado);
-  preencherColunaKanban("kanban-coluna-finalizado", finalizado);
-  preencherColunaKanban("kanban-coluna-prioridade", prioridade);
+  preencherColunaKanban("kanban-coluna-backlog", backlog, "Backlog");
+  preencherColunaKanban("kanban-coluna-emprocesso", emProcesso, "Em processo");
+  preencherColunaKanban("kanban-coluna-pausado", pausado, "Pausado");
+  preencherColunaKanban("kanban-coluna-finalizado", finalizado, "Finalizado");
+  preencherColunaKanban("kanban-coluna-prioridade", prioridade, "Prioridade");
 }
 
 // ===================== FILTRO VISUAL POR DIAGRAMADOR (KANBAN VISUAL DO NÚCLEO) ===================== //
@@ -5280,22 +5980,149 @@ function criarAvatarFiltroKanban(nome) {
   return img;
 }
 
-// Preenche uma coluna do Kanban Visual com os itens compactos das demandas informadas
-function preencherColunaKanban(idColuna, listaDemandas) {
+// Preenche uma coluna do Kanban Visual com os itens compactos das demandas informadas.
+// Desktop: a mesma linha de texto de sempre (.kanban-item-texto). Celular (CSS): no lugar
+// dela aparece um cartão tocável (.kanban-cartao) que abre os detalhes da demanda.
+function preencherColunaKanban(idColuna, listaDemandas, etapa) {
   const coluna = document.getElementById(idColuna);
   coluna.innerHTML = "";
 
   if (listaDemandas.length === 0) {
-    coluna.innerHTML = `<div class="kanban-coluna-vazio">Nenhuma demanda</div>`;
+    coluna.innerHTML = `<div class="kanban-coluna-vazio"><span class="kanban-vazio-desktop">Nenhuma demanda</span>` +
+      `<span class="kanban-vazio-mobile">Sem atividades nesta etapa.</span></div>`;
     return;
   }
 
   listaDemandas.forEach((demanda) => {
     const item = document.createElement("div");
     item.className = "kanban-item";
-    item.textContent = montarTextoCompactoDemanda(demanda);
+    const texto = document.createElement("span");
+    texto.className = "kanban-item-texto";
+    texto.textContent = montarTextoCompactoDemanda(demanda);
+    item.append(texto, criarCartaoKanbanMobile(demanda, etapa));
     coluna.appendChild(item);
   });
+}
+
+// Cartão do celular: atividade(s), diagramador, frente, ano/módulo e a etapa da coluna
+function criarCartaoKanbanMobile(demanda, etapa) {
+  const cartao = document.createElement("button");
+  cartao.type = "button";
+  cartao.className = "kanban-cartao";
+  cartao.dataset.id = String(demanda.id || "");
+  cartao.dataset.etapa = etapa || "";
+  const atividades = separarAtividades(demanda.atividade);
+  const titulo = atividades[0] || "Atividade não informada";
+  cartao.setAttribute("aria-label", `Ver detalhes: ${atividades.join(", ") || titulo}, ${demanda.diagramador || "sem diagramador"}, etapa ${etapa}`);
+  cartao._demanda = demanda; // referência em memória (fallback se a demanda não tiver ID)
+
+  const topo = document.createElement("span");
+  topo.className = "kanban-cartao-topo";
+  const nomeAtividade = document.createElement("span");
+  nomeAtividade.className = "kanban-cartao-atividade";
+  nomeAtividade.textContent = titulo;
+  topo.appendChild(nomeAtividade);
+  if (atividades.length > 1) {
+    const mais = document.createElement("span");
+    mais.className = "kanban-cartao-mais";
+    mais.textContent = `+${atividades.length - 1}`;
+    mais.title = `${atividades.length} atividades nesta demanda`;
+    topo.appendChild(mais);
+  }
+  const diagramador = document.createElement("span");
+  diagramador.className = "kanban-cartao-diagramador";
+  diagramador.textContent = demanda.diagramador || "—";
+  const meta = document.createElement("span");
+  meta.className = "kanban-cartao-meta";
+  meta.textContent = [demanda.frente || "—", `${demanda.anoEscolar || "—"} · ${demanda.modulo || "—"}`].join(" • ");
+  const selo = document.createElement("span");
+  selo.className = "kanban-cartao-etapa";
+  selo.textContent = etapa;
+  cartao.append(topo, diagramador, meta, selo);
+  return cartao;
+}
+
+// ── Detalhes da atividade (celular): somente consulta, dados em memória ──
+let kanbanDetalheOrigem = null;
+
+function abrirDetalheKanban(cartao) {
+  const overlay = document.getElementById("kanban-detalhe");
+  if (!overlay) return;
+  const id = cartao.dataset.id;
+  const demanda = (id && demandas.find((d) => String(d.id) === id)) || cartao._demanda;
+  if (!demanda) return;
+  const conteudo = document.getElementById("kanban-detalhe-conteudo");
+  conteudo.textContent = "";
+  const texto = (v) => { const t = String(v === undefined || v === null ? "" : v).trim(); return t || "—"; };
+  const data = (v) => (String(v || "").trim() ? textoDataDetalhe(v) : "—");
+
+  const cabecalho = document.createElement("div");
+  cabecalho.className = "kanban-detalhe-pessoa";
+  const nome = document.createElement("strong");
+  nome.textContent = texto(demanda.diagramador);
+  const etapa = document.createElement("span");
+  etapa.className = "kanban-cartao-etapa";
+  etapa.textContent = `Etapa: ${cartao.dataset.etapa || texto(obterTextoStatus(demanda.status))}`;
+  cabecalho.append(criarAvatarPerformance(demanda.diagramador || ""), nome, etapa);
+  conteudo.appendChild(cabecalho);
+
+  const bloco = (titulo, pares) => {
+    const sec = document.createElement("section");
+    sec.className = "kanban-detalhe-bloco";
+    const h = document.createElement("h3");
+    h.textContent = titulo;
+    const dl = document.createElement("dl");
+    pares.forEach(([rotulo, valor]) => {
+      const dt = document.createElement("dt");
+      dt.textContent = rotulo;
+      const dd = document.createElement("dd");
+      if (Array.isArray(valor)) {
+        if (!valor.length) dd.textContent = "—";
+        else {
+          const ul = document.createElement("ul");
+          valor.forEach((v) => { const li = document.createElement("li"); li.textContent = v; ul.appendChild(li); });
+          dd.appendChild(ul);
+        }
+      } else dd.textContent = valor;
+      dl.append(dt, dd);
+    });
+    sec.append(h, dl);
+    conteudo.appendChild(sec);
+  };
+  bloco("Demanda", [["Diagramador", texto(demanda.diagramador)], ["Núcleo", texto(obterNucleoDaDemanda(demanda))],
+    ["Ano", texto(demanda.anoEscolar)], ["Módulo", texto(demanda.modulo)], ["Frente", texto(demanda.frente)]]);
+  bloco("Atividades", [["Atividade(s)", separarAtividades(demanda.atividade)]]);
+  bloco("Datas e situação", [["Início", data(demanda.inicio)], ["Previsto", data(demanda.previsto)],
+    ["Pausa/Prioridade", texto(demanda.prioridade)], ["Fim", data(demanda.fim)], ["Status", texto(obterTextoStatus(demanda.status))]]);
+
+  kanbanDetalheOrigem = cartao;
+  overlay.classList.remove("oculto");
+  document.body.classList.add("diag-painel-aberto");
+  conteudo.scrollTop = 0;
+  document.getElementById("btn-fechar-kanban-detalhe").focus();
+}
+
+function fecharDetalheKanban() {
+  const overlay = document.getElementById("kanban-detalhe");
+  if (!overlay || overlay.classList.contains("oculto")) return;
+  overlay.classList.add("oculto");
+  document.body.classList.remove("diag-painel-aberto");
+  if (kanbanDetalheOrigem && kanbanDetalheOrigem.isConnected) kanbanDetalheOrigem.focus();
+  kanbanDetalheOrigem = null;
+}
+
+function configurarDetalheKanban() {
+  const grade = document.querySelector(".kanban-visual-grade");
+  const overlay = document.getElementById("kanban-detalhe");
+  if (!grade || !overlay) return;
+  grade.addEventListener("click", (e) => {
+    const cartao = e.target.closest ? e.target.closest(".kanban-cartao") : null;
+    if (cartao) abrirDetalheKanban(cartao);
+  });
+  document.getElementById("btn-fechar-kanban-detalhe").addEventListener("click", fecharDetalheKanban);
+  overlay.addEventListener("click", (e) => { if (e.target === overlay) fecharDetalheKanban(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") fecharDetalheKanban(); });
+  window.addEventListener("resize", () => { if (window.innerWidth > 600 && telaAtual === "kanban") fecharDetalheKanban(); });
 }
 
 // Monta o texto compacto de uma demanda no formato: "N1 - Taína | 6º | M4 | MAT | Atividade"
@@ -6909,7 +7736,13 @@ function svgMesMapaCalorPdf({ dias, maximo }) {
   dias.forEach(({ dia, conclusoes, situacao, feriado, ferias }, k) => {
     const pos = x0 + k, x = (pos % 7) * (tam + gap), y = topo + Math.floor(pos / 7) * (tam + gap);
     let fundo = "#eceff3", contorno = "", textoDia = "#4a5260", miolo = "";
-    if (situacao === "concluidas") {
+    if (situacao === "concluidas" && ferias) {
+      // entrega durante as férias: âmbar do período + número real + "FÉRIAS"
+      fundo = "#fef3c7";
+      contorno = `<rect x="${x + 0.4}" y="${y + 0.4}" width="${tam - 0.8}" height="${tam - 0.8}" rx="2" fill="none" stroke="#f2c76b" stroke-width="0.8"/>`;
+      miolo = `<text x="${x + tam / 2}" y="${y + 13.4}" font-size="8.5" font-weight="bold" text-anchor="middle" fill="#92400e">${conclusoes}</text>` +
+        `<text x="${x + tam / 2}" y="${y + tam - 2.6}" font-size="4.1" font-weight="bold" text-anchor="middle" fill="#92400e">FÉRIAS</text>`;
+    } else if (situacao === "concluidas") {
       const cor = obterCorMapaCalor(conclusoes, maximo);
       fundo = cor.fundo;
       textoDia = cor.textoClaro ? "#ffffff" : "#4a5260";
@@ -6926,10 +7759,6 @@ function svgMesMapaCalorPdf({ dias, maximo }) {
       fundo = "#fef3c7";
       contorno = `<rect x="${x + 0.4}" y="${y + 0.4}" width="${tam - 0.8}" height="${tam - 0.8}" rx="2" fill="none" stroke="#f2c76b" stroke-width="0.8"/>`;
       miolo = `<text x="${x + tam / 2}" y="${y + 14.2}" font-size="4.6" font-weight="bold" text-anchor="middle" fill="#92400e">FÉRIAS</text>`;
-    }
-    // entrega durante as férias: marca "FÉR" no canto inferior esquerdo (o número continua)
-    if (ferias && situacao === "concluidas") {
-      miolo += `<rect x="${x + tam / 2 - 5}" y="${y + tam - 6.4}" width="10" height="5.4" rx="1" fill="#fef3c7"/><text x="${x + tam / 2}" y="${y + tam - 2.3}" font-size="4.1" font-weight="bold" text-anchor="middle" fill="#92400e">FÉR</text>`;
     }
     const fer = feriado
       ? `<rect x="${x + tam - 11}" y="${conclusoes ? y + 1 : y + tam - 7}" width="10" height="6" rx="1" fill="#ede7fb"/><text x="${x + tam - 6}" y="${conclusoes ? y + 5.6 : y + tam - 2.4}" font-size="4.3" font-weight="bold" text-anchor="middle" fill="#4c2f91">FER</text>`
@@ -7206,7 +8035,13 @@ function svgMesMapaColecaoPdf(mes, participantes, consultaFerias = criarConsulta
       const situacao = classificarDiaMapaCalorComFerias(qtd, l.execucao.get(d) || 0, d, recorte.hoje, ferias);
       const feriado = obterFeriadoPernambuco(d);
       let fundo = "#eceff3", extra = "";
-      if (situacao === "concluidas") {
+      if (situacao === "concluidas" && ferias) {
+        // entrega durante as férias: âmbar do período + número real + "FÉRIAS"
+        fundo = "#fef3c7";
+        extra = `<rect x="${x + 0.3}" y="${y + 0.3}" width="${cel - 0.6}" height="${altLinha - 0.6}" rx="1.5" fill="none" stroke="#f2c76b" stroke-width="0.6"/>` +
+          `<text x="${x + cel / 2}" y="${y + 4.6}" font-size="3.2" font-weight="bold" text-anchor="middle" fill="#92400e">FÉRIAS</text>` +
+          `<text x="${x + cel / 2}" y="${y + (feriado ? 9.2 : 10.4)}" font-size="5.8" font-weight="bold" text-anchor="middle" fill="#92400e">${qtd}</text>`;
+      } else if (situacao === "concluidas") {
         const cor = obterCorMapaCalor(qtd, maximo);
         fundo = cor.fundo;
         extra = `<text x="${x + cel / 2}" y="${y + (feriado ? 7.6 : 9.6)}" font-size="6.6" font-weight="bold" text-anchor="middle" fill="${cor.textoClaro ? "#ffffff" : "#0b3d6b"}">${qtd}</text>`;
@@ -7222,8 +8057,6 @@ function svgMesMapaColecaoPdf(mes, participantes, consultaFerias = criarConsulta
         extra = `<rect x="${x + 0.3}" y="${y + 0.3}" width="${cel - 0.6}" height="${altLinha - 0.6}" rx="1.5" fill="none" stroke="#f2c76b" stroke-width="0.6"/>` +
           `<text x="${x + cel / 2}" y="${y + (feriado ? 7.4 : 9.2)}" font-size="3.4" font-weight="bold" text-anchor="middle" fill="#92400e">FÉRIAS</text>`;
       }
-      // entrega durante as férias: marca "FÉR" no topo (o número continua visível)
-      if (ferias && situacao === "concluidas") extra += `<rect x="${x + 1.6}" y="${y + 0.9}" width="${cel - 3.2}" height="4.2" rx="0.8" fill="#fef3c7"/><text x="${x + cel / 2}" y="${y + 4.1}" font-size="3.2" font-weight="bold" text-anchor="middle" fill="#92400e">FÉR</text>`;
       if (feriado) extra += `<rect x="${x + 1.6}" y="${y + altLinha - 5.4}" width="${cel - 3.2}" height="4.6" rx="0.8" fill="#ede7fb"/><text x="${x + cel / 2}" y="${y + altLinha - 1.8}" font-size="3.4" font-weight="bold" text-anchor="middle" fill="#4c2f91">FER</text>`;
       if (d === recorte.hoje) extra += `<rect x="${x + 0.5}" y="${y + 0.5}" width="${cel - 1}" height="${altLinha - 1}" rx="1.5" fill="none" stroke="#dc3545" stroke-width="1"/>`;
       partes.push(`<rect x="${x}" y="${y}" width="${cel}" height="${altLinha}" rx="1.5" fill="${fundo}"/>${extra}`);
@@ -7517,7 +8350,59 @@ function abrirModalRelatorio(tipo) {
 function fecharModalRelatorio() {
   document.getElementById("modal-relatorio").classList.add("oculto");
   tipoRelatorioAberto = null;
-  document.getElementById("btn-relatorios")?.focus();
+  // devolve o foco ao controle visível que abriu o relatório (botão Relatórios ou menu ⋯)
+  const botaoRelatorios = document.getElementById("btn-relatorios");
+  const botaoMenu = document.getElementById("btn-menu-mobile");
+  if (botaoRelatorios && botaoRelatorios.offsetParent !== null) botaoRelatorios.focus();
+  else if (botaoMenu && botaoMenu.offsetParent !== null) botaoMenu.focus();
+}
+
+// ── Menu compacto do cabeçalho (celular): reúne Relatórios e Performance ──
+// Só aciona funções já existentes: abrirModalRelatorio e o botão Performance original.
+function abrirMenuMobile(abrir) {
+  const menu = document.getElementById("menu-navegacao-mobile");
+  const botao = document.getElementById("btn-menu-mobile");
+  if (!menu || !botao) return;
+  menu.hidden = !abrir;
+  botao.setAttribute("aria-expanded", abrir ? "true" : "false");
+  botao.setAttribute("aria-label", abrir ? "Fechar menu de relatórios" : "Abrir menu de relatórios");
+  if (abrir) menu.querySelector(".menu-mobile-item")?.focus();
+}
+
+function configurarMenuMobile() {
+  const botao = document.getElementById("btn-menu-mobile");
+  const menu = document.getElementById("menu-navegacao-mobile");
+  if (!botao || !menu) return;
+  botao.addEventListener("click", (e) => {
+    e.stopPropagation();
+    abrirMenuMobile(menu.hidden);
+  });
+  // Ícone de gráfico: Performance dos Núcleos pela navegação do botão Performance original
+  // (que já não faz nada se a Performance estiver aberta, preservando os filtros)
+  document.getElementById("btn-performance-mobile")?.addEventListener("click", () => {
+    abrirMenuMobile(false);
+    document.getElementById("btn-performance").click();
+  });
+  menu.addEventListener("click", (e) => {
+    const item = e.target.closest(".menu-mobile-item");
+    if (!item) return;
+    abrirMenuMobile(false);
+    if (item.dataset.relatorio) abrirModalRelatorio(item.dataset.relatorio);
+  });
+  menu.addEventListener("keydown", (e) => {
+    const itens = [...menu.querySelectorAll(".menu-mobile-item")];
+    const i = itens.indexOf(document.activeElement);
+    if (e.key === "ArrowDown") { e.preventDefault(); itens[(i + 1) % itens.length].focus(); }
+    if (e.key === "ArrowUp") { e.preventDefault(); itens[(i - 1 + itens.length) % itens.length].focus(); }
+  });
+  document.addEventListener("click", (e) => {
+    if (!menu.hidden && !e.target.closest("#menu-mobile-wrap")) abrirMenuMobile(false);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !menu.hidden) { abrirMenuMobile(false); botao.focus(); }
+  });
+  // voltou ao desktop com o menu aberto: fecha (o botão não existe lá)
+  window.addEventListener("resize", () => { if (!menu.hidden && botao.offsetParent === null) abrirMenuMobile(false); });
 }
 
 function mostrarErroRelatorio(texto) {
@@ -7605,6 +8490,9 @@ async function gerarRelatorioSelecionado() {
 }
 
 function configurarRelatorios() {
+  configurarMenuMobile();
+  configurarDiagramadoresMobile();
+  configurarDetalheKanban();
   const botao = document.getElementById("btn-relatorios");
   const menu = document.getElementById("menu-relatorios");
   if (!botao || !menu) return;

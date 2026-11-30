@@ -2026,7 +2026,7 @@ body.modo-inicio .topbar {
   line-height: 1.3;
 }
 
-/* Férias: âmbar claro com "FÉRIAS"; entrega durante as férias mantém o azul + marca "FÉR" */
+/* Férias: âmbar claro com "FÉRIAS" em todos os dias do período (com entrega, o número aparece acima) */
 .perf-mapa-ferias {
   background: #fef3c7;
   box-shadow: inset 0 0 0 1px rgba(217, 119, 6, 0.35);
@@ -6591,4 +6591,2054 @@ html[data-tema="escuro"] body.modo-operacional .perf-mapa-tabela td.perf-mapa-do
   min-width: 0;
   opacity: 0;
   cursor: pointer;
+}
+
+
+/* ===================== MAPA DE CALOR — CALENDÁRIO INDIVIDUAL (MOBILE) ===================== */
+/* Desktop: o botão não existe visualmente e o nome segue exatamente como antes */
+.perf-mapa-btn-calendario {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  .perf-mapa-nome {
+    min-width: 128px;
+    max-width: 150px;
+    white-space: normal;
+  }
+
+  .perf-mapa-nome-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+  }
+
+  .perf-mapa-nome-texto {
+    min-width: 0;
+    line-height: 1.2;
+    overflow-wrap: normal;
+  }
+
+  .perf-mapa-btn-calendario {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 1px solid var(--cinza-borda);
+    border-radius: 8px;
+    background: var(--branco);
+    color: var(--azul-medio, #1e6495);
+    cursor: pointer;
+  }
+
+  .perf-mapa-btn-calendario svg {
+    width: 17px;
+    height: 17px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+  }
+
+  .perf-mapa-btn-calendario:hover,
+  .perf-mapa-btn-calendario:active {
+    background: #eaf2fa;
+  }
+
+  .perf-mapa-btn-calendario:focus-visible {
+    outline: 2px solid var(--azul-medio, #1e6495);
+    outline-offset: 2px;
+  }
+}
+
+#modal-calendario-mapa {
+  padding: 10px;
+}
+
+.modal.modal-calendario-mapa {
+  width: 100%;
+  max-width: 460px;
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.modal-calendario-mapa .mapa-detalhe-cabecalho {
+  margin: 0;
+  padding: 12px 16px;
+  background: #0b2e4f;
+  border-bottom: 0;
+}
+
+.modal-calendario-mapa .mapa-detalhe-cabecalho h2 {
+  color: #ffffff;
+  font-size: 17px;
+}
+
+.modal-calendario-mapa .mapa-detalhe-cabecalho .btn-fechar {
+  min-width: 40px;
+  min-height: 40px;
+  color: #dbe4ee;
+}
+
+.modal-calendario-mapa .mapa-detalhe-cabecalho .btn-fechar:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.modal-calendario-mapa .btn-fechar:focus-visible,
+.cal-mapa-nav:focus-visible,
+.cal-mapa-celula:focus-visible {
+  outline: 2px solid #8cc4ff;
+  outline-offset: 2px;
+}
+
+.cal-mapa-conteudo {
+  padding: 14px 14px 18px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  max-height: calc(90vh - 60px);
+}
+
+.cal-mapa-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 10px;
+}
+
+.cal-mapa-nome {
+  font-size: 16px;
+  color: var(--azul-escuro);
+}
+
+.cal-mapa-nucleo,
+.cal-mapa-total {
+  font-size: 12.5px;
+  color: var(--cinza-texto);
+}
+
+.cal-mapa-navegacao {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.cal-mapa-mes {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--azul-escuro);
+}
+
+.cal-mapa-nav {
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--cinza-borda);
+  border-radius: 10px;
+  background: var(--branco);
+  color: var(--azul-escuro);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.cal-mapa-nav:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.cal-mapa-grade {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.cal-mapa-semana {
+  padding: 2px 0 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-align: center;
+  color: var(--cinza-texto);
+}
+
+.cal-mapa-semana-fds {
+  color: #4f6a85;
+}
+
+.cal-mapa-dia {
+  position: relative;
+  min-width: 0;
+}
+
+.cal-mapa-dia-numero {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  z-index: 1;
+  font-size: 9.5px;
+  font-weight: 600;
+  color: #5b708a;
+  pointer-events: none;
+}
+
+/* A célula é a MESMA do mapa (cores e conteúdo); aqui só muda o tamanho */
+.perf-mapa-celula.cal-mapa-celula {
+  width: 100%;
+  height: 44px;
+  padding-top: 8px;
+  font-size: 14px;
+  border-radius: 7px;
+}
+
+.perf-mapa-celula.cal-mapa-celula .perf-mapa-texto-ferias {
+  font-size: 7px;
+}
+
+.cal-mapa-dia:has(.perf-mapa-celula-escura) .cal-mapa-dia-numero {
+  color: #e6f0fb;
+}
+
+.cal-mapa-hoje .perf-mapa-celula {
+  box-shadow: inset 0 0 0 2px #d64545;
+}
+
+.cal-mapa-legenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 11.5px;
+  color: var(--cinza-texto);
+}
+
+.cal-mapa-legenda li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.cal-mapa-amostra {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+}
+
+.cal-mapa-amostra-azul {
+  background: #4a8bc9;
+}
+
+.cal-mapa-selo {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: #ede7fb;
+  color: #4c2f91;
+  font-size: 9.5px;
+  font-weight: 700;
+}
+
+.cal-mapa-selo.cal-mapa-selo-fer {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.cal-mapa-dica {
+  margin: 10px 0 0;
+  font-size: 11.5px;
+  color: var(--cinza-texto);
+}
+
+@media (max-width: 360px) {
+  .cal-mapa-grade { gap: 3px; }
+  .perf-mapa-celula.cal-mapa-celula { height: 40px; font-size: 13px; }
+  .cal-mapa-conteudo { padding: 12px 10px 16px; }
+}
+
+/* Tema escuro */
+html[data-tema="escuro"] body.modo-operacional .modal-calendario-mapa .mapa-detalhe-cabecalho {
+  background: #0b2e4f;
+}
+
+html[data-tema="escuro"] body.modo-operacional .perf-mapa-btn-calendario,
+html[data-tema="escuro"] body.modo-operacional .cal-mapa-nav {
+  background: #0f1d2d;
+  border-color: var(--cinza-borda);
+  color: #8cc4ff;
+}
+
+html[data-tema="escuro"] body.modo-operacional .perf-mapa-btn-calendario:hover,
+html[data-tema="escuro"] body.modo-operacional .perf-mapa-btn-calendario:active {
+  background: #17304a;
+}
+
+html[data-tema="escuro"] body.modo-operacional .cal-mapa-nome,
+html[data-tema="escuro"] body.modo-operacional .cal-mapa-mes {
+  color: var(--tema-texto);
+}
+
+html[data-tema="escuro"] body.modo-operacional .cal-mapa-semana-fds {
+  color: #a9c1d9;
+}
+
+html[data-tema="escuro"] body.modo-operacional .cal-mapa-dia-numero {
+  color: #8fa3b8;
+}
+
+html[data-tema="escuro"] body.modo-operacional .cal-mapa-dia:has(.perf-mapa-execucao) .cal-mapa-dia-numero,
+html[data-tema="escuro"] body.modo-operacional .cal-mapa-dia:has(.perf-mapa-sem-registro) .cal-mapa-dia-numero,
+html[data-tema="escuro"] body.modo-operacional .cal-mapa-dia:has(.perf-mapa-ferias) .cal-mapa-dia-numero,
+html[data-tema="escuro"] body.modo-operacional .cal-mapa-dia:has(.perf-mapa-concluidas:not(.perf-mapa-celula-escura)) .cal-mapa-dia-numero {
+  color: #3d5670;
+}
+
+
+/* ===================== MAPA DE CALOR — LISTA SIMPLES NO MOBILE ===================== */
+/* Só apresentação: a tabela continua inteira no DOM (dados, cálculos e aria intactos);
+   no celular aparecem apenas os nomes e os botões do calendário individual. */
+@media (max-width: 600px) {
+  .perf-mapa-tabela thead,
+  .perf-mapa-tabela tbody td {
+    display: none;
+  }
+
+  .perf-mapa-scroll {
+    overflow-x: hidden;
+    padding-bottom: 0;
+  }
+
+  .perf-mapa-tabela,
+  .perf-mapa-tabela tbody,
+  .perf-mapa-tabela tbody tr {
+    display: block;
+    width: 100%;
+  }
+
+  .perf-mapa-tabela tbody tr {
+    border-bottom: 1px solid var(--cinza-borda);
+  }
+
+  .perf-mapa-tabela tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .perf-mapa-tabela .perf-mapa-nome {
+    display: block;
+    position: static;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    padding: 8px 2px;
+    background: transparent;
+    box-shadow: none;
+    overflow: visible;
+  }
+
+  .perf-mapa-nome-wrap {
+    gap: 12px;
+  }
+
+  .perf-mapa-nome-texto {
+    flex: 1 1 auto;
+    font-size: 14px;
+    line-height: 1.3;
+  }
+
+  .perf-mapa-btn-calendario {
+    width: 40px;
+    height: 40px;
+  }
+
+  .perf-mapa-btn-calendario svg {
+    width: 19px;
+    height: 19px;
+  }
+
+  html[data-tema="escuro"] body.modo-operacional .perf-mapa-tabela .perf-mapa-nome {
+    background: transparent;
+    box-shadow: none;
+  }
+}
+
+
+/* Entrega durante as férias: número real de entregas sobre o âmbar do período */
+.perf-mapa-qtd-ferias {
+  color: #92400e;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.perf-mapa-celula.cal-mapa-celula .perf-mapa-qtd-ferias {
+  font-size: 14px;
+}
+
+
+/* ===================== CABEÇALHO MOBILE — RESUMO / PERFORMANCE ===================== */
+/* Desktop: o menu compacto não existe visualmente */
+.menu-mobile-wrap {
+  display: none;
+}
+
+/* Só no celular e só quando os controles gerenciais existem (Resumo e Performance):
+   uma linha -> [logo] KANBAN - SGGE ......... [⋯] [lua/sol] */
+@media (max-width: 600px) {
+  .topbar:has(.relatorios-menu-wrap:not([hidden])) {
+    flex-wrap: nowrap;
+    gap: 10px;
+    padding: 8px 14px;
+  }
+
+  .topbar:has(.relatorios-menu-wrap:not([hidden])) .logo-gge {
+    height: 30px;
+  }
+
+  .topbar:has(.relatorios-menu-wrap:not([hidden])) .topbar-title {
+    min-width: 0;
+    margin-left: 0;
+    font-size: 16px;
+  }
+
+  .topbar:has(.relatorios-menu-wrap:not([hidden])) .topbar-title-btn {
+    padding: 2px;
+    white-space: nowrap;
+  }
+
+  .topbar:has(.relatorios-menu-wrap:not([hidden])) .topbar-controles {
+    width: auto;
+    flex: 0 0 auto;
+    gap: 8px;
+  }
+
+  .topbar:has(.relatorios-menu-wrap:not([hidden])) .relatorios-menu-wrap,
+  .topbar:has(.relatorios-menu-wrap:not([hidden])) .topbar-controles > .btn-performance {
+    display: none;
+  }
+
+  .topbar:has(.relatorios-menu-wrap:not([hidden])) .menu-mobile-wrap:not([hidden]) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    position: relative;
+  }
+
+  .topbar:has(.relatorios-menu-wrap:not([hidden])) .btn-tema-operacional,
+  .btn-menu-mobile {
+    width: 38px;
+    height: 38px;
+  }
+}
+
+.btn-menu-mobile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 10px;
+  background: #0b2e4f;
+  color: #ffffff;
+  cursor: pointer;
+  transition: background-color var(--trans), border-color var(--trans);
+}
+
+.btn-menu-mobile:hover,
+.btn-menu-mobile[aria-expanded="true"] {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.45);
+}
+
+.btn-menu-mobile:active {
+  background: rgba(255, 255, 255, 0.26);
+}
+
+.btn-menu-mobile:focus-visible {
+  outline: 2px solid #8cc4ff;
+  outline-offset: 2px;
+}
+
+/* Menu: reaproveita o visual do menu Relatórios; abre abaixo, alinhado à direita */
+.menu-navegacao-mobile {
+  right: 0;
+  width: 280px;
+  max-width: calc(100vw - 24px);
+}
+
+.menu-mobile-grupo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 12px 2px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--cinza-texto);
+}
+
+.menu-mobile-separador {
+  height: 1px;
+  margin: 6px 8px;
+  background: var(--cinza-borda);
+}
+
+.menu-mobile-ativo-rotulo {
+  display: none !important;
+}
+
+.menu-mobile-item.ativo {
+  background: var(--azul-claro);
+  box-shadow: inset 3px 0 0 var(--azul-medio);
+}
+
+.menu-mobile-item.ativo .menu-mobile-ativo-rotulo {
+  display: block !important;
+}
+
+html[data-tema="escuro"] body.modo-operacional .menu-mobile-grupo {
+  color: #8fa3b8;
+}
+
+html[data-tema="escuro"] body.modo-operacional .menu-mobile-separador {
+  background: var(--cinza-borda);
+}
+
+html[data-tema="escuro"] body.modo-operacional .menu-mobile-item.ativo {
+  background: #17304a;
+  box-shadow: inset 3px 0 0 #8cc4ff;
+}
+
+
+/* ===================== PERFORMANCE — MELHORIAS MOBILE ===================== */
+/* Desktop/tablet: nada novo aparece (lista e fotos do mapa ficam ocultas) */
+.perf-lista-mobile,
+.perf-mapa-nome-wrap .perf-avatar {
+  display: none;
+}
+
+.perf-avatar {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #dbe7f3;
+  color: #0b2e4f;
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: 0 0 0 2px var(--branco);
+}
+
+.perf-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+@media (max-width: 600px) {
+  /* ── Tabela de Performance -> lista expansível ── */
+  .perf-tabela-scroll {
+    display: none;
+  }
+
+  .perf-lista-mobile {
+    display: block;
+  }
+
+  .perf-lista-item {
+    border-bottom: 1px solid var(--cinza-borda);
+  }
+
+  .perf-lista-item:last-child {
+    border-bottom: 0;
+  }
+
+  .perf-lista-botao {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 54px;
+    padding: 8px 4px;
+    border: 0;
+    background: transparent;
+    color: var(--azul-escuro);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .perf-lista-botao:focus-visible {
+    outline: 2px solid var(--azul-medio, #1e6495);
+    outline-offset: 2px;
+    border-radius: 8px;
+  }
+
+  .perf-lista-nome {
+    flex: 1 1 auto;
+    min-width: 0;
+    line-height: 1.3;
+  }
+
+  .perf-lista-seta {
+    flex: 0 0 auto;
+    width: 9px;
+    height: 9px;
+    margin-right: 8px;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: translateY(-2px) rotate(45deg);
+    transition: transform var(--trans);
+    opacity: 0.7;
+  }
+
+  .perf-lista-item.aberto .perf-lista-seta {
+    transform: translateY(2px) rotate(-135deg);
+  }
+
+  .perf-lista-painel {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    margin: 0 0 12px;
+    padding: 10px;
+    border-radius: 10px;
+    background: var(--cinza-claro, #f4f7fb);
+  }
+
+  .perf-lista-painel[hidden] {
+    display: none;
+  }
+
+  .perf-lista-dado {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 2px;
+    min-width: 0;
+    padding: 7px 9px;
+    border-radius: 8px;
+    background: var(--branco);
+    border: 1px solid var(--cinza-borda);
+  }
+
+  .perf-lista-dado dt {
+    font-size: 11px;
+    line-height: 1.25;
+    color: var(--cinza-texto);
+  }
+
+  .perf-lista-dado dd {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--azul-escuro);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .perf-lista-dado dd .perf-chip {
+    font-size: 13px;
+  }
+
+  .perf-lista-dado-prazo {
+    border-left: 3px solid #2e9e5b;
+  }
+
+  .perf-lista-dado-atraso {
+    border-left: 3px solid var(--vermelho);
+  }
+
+  /* ── Quatro indicadores: grade 2x2 compacta e uniforme ── */
+  .resumo-geral-cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: 1fr;
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+
+  .resumo-geral-cards .resumo-card {
+    min-width: 0;
+    min-height: 86px;
+    padding: 12px 12px 12px 14px;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .resumo-geral-cards .resumo-numero,
+  .resumo-geral-cards .resumo-card-destaque .resumo-numero {
+    font-size: 26px;
+    white-space: nowrap; /* "≈ 4,8 h" nunca quebra */
+  }
+
+  .resumo-geral-cards .resumo-card-tempo .resumo-numero {
+    font-size: 22px;
+  }
+
+  .resumo-geral-cards .resumo-label {
+    font-size: 12px;
+    line-height: 1.25;
+  }
+
+  /* ── Mapa de calor: [foto] nome [calendário] ── */
+  .perf-mapa-nome-wrap .perf-avatar {
+    display: inline-flex;
+  }
+
+  .perf-mapa-nome-wrap .perf-mapa-nome-texto {
+    flex: 1 1 auto;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+}
+
+@media (max-width: 360px) {
+  .resumo-geral-cards .resumo-numero,
+  .resumo-geral-cards .resumo-card-destaque .resumo-numero {
+    font-size: 23px;
+  }
+
+  .resumo-geral-cards .resumo-card-tempo .resumo-numero {
+    font-size: 19px;
+  }
+}
+
+/* Tema escuro */
+html[data-tema="escuro"] body.modo-operacional .perf-avatar {
+  background: #23364b;
+  color: #cfe0f2;
+  box-shadow: 0 0 0 2px var(--tema-superficie);
+}
+
+html[data-tema="escuro"] body.modo-operacional .perf-lista-botao {
+  color: var(--tema-texto);
+}
+
+html[data-tema="escuro"] body.modo-operacional .perf-lista-painel {
+  background: #10202f;
+}
+
+html[data-tema="escuro"] body.modo-operacional .perf-lista-dado {
+  background: var(--tema-superficie);
+  border-color: var(--cinza-borda);
+}
+
+html[data-tema="escuro"] body.modo-operacional .perf-lista-dado dd {
+  color: var(--tema-texto);
+}
+
+html[data-tema="escuro"] body.modo-operacional .perf-lista-dado-prazo {
+  border-left-color: #4cc38a;
+}
+
+html[data-tema="escuro"] body.modo-operacional .perf-lista-dado-atraso {
+  border-left-color: #ff8a8a;
+}
+
+
+/* Menu compacto do celular no tema escuro */
+html[data-tema="escuro"] body.modo-operacional .menu-navegacao-mobile {
+  background: var(--tema-superficie);
+  border-color: var(--cinza-borda);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+html[data-tema="escuro"] body.modo-operacional .menu-navegacao-mobile .menu-relatorios-item {
+  color: #8cc4ff;
+}
+
+html[data-tema="escuro"] body.modo-operacional .menu-navegacao-mobile .menu-relatorios-item strong {
+  color: var(--tema-texto);
+}
+
+html[data-tema="escuro"] body.modo-operacional .menu-navegacao-mobile .menu-relatorios-item small {
+  color: #8fa3b8;
+}
+
+html[data-tema="escuro"] body.modo-operacional .menu-navegacao-mobile .menu-relatorios-item:hover,
+html[data-tema="escuro"] body.modo-operacional .menu-navegacao-mobile .menu-relatorios-item:focus-visible {
+  background: var(--tema-superficie-2);
+}
+
+
+/* Menu ⋯: preso à borda direita da TELA, logo abaixo do cabeçalho (nunca sai pela esquerda) */
+@media (max-width: 600px) {
+  .topbar:has(.relatorios-menu-wrap:not([hidden])) .menu-navegacao-mobile {
+    position: fixed;
+    top: 60px;
+    right: 10px;
+    left: auto;
+    width: min(280px, calc(100vw - 20px));
+    max-width: none;
+  }
+}
+
+/* Telas muito estreitas (até 360px): cabeçalho um pouco mais compacto para caber numa linha */
+@media (max-width: 360px) {
+  .topbar:has(.relatorios-menu-wrap:not([hidden])) {
+    gap: 7px;
+    padding: 8px 10px;
+  }
+
+  .topbar:has(.relatorios-menu-wrap:not([hidden])) .logo-gge {
+    height: 26px;
+  }
+
+  .topbar:has(.relatorios-menu-wrap:not([hidden])) .topbar-title {
+    font-size: 14px;
+  }
+
+  .topbar:has(.relatorios-menu-wrap:not([hidden])) .topbar-controles {
+    gap: 6px;
+  }
+
+  .topbar:has(.relatorios-menu-wrap:not([hidden])) .btn-tema-operacional,
+  .topbar:has(.relatorios-menu-wrap:not([hidden])) .btn-menu-mobile {
+    width: 36px;
+    height: 36px;
+  }
+
+  .topbar:has(.relatorios-menu-wrap:not([hidden])) .menu-navegacao-mobile {
+    top: 56px;
+  }
+}
+
+
+/* Ícone Performance dos Núcleos (celular): mesmo tamanho/estilo do ⋯ */
+@media (max-width: 600px) {
+  .topbar:has(.relatorios-menu-wrap:not([hidden])) .btn-performance-mobile {
+    width: 38px;
+    height: 38px;
+  }
+}
+
+@media (max-width: 360px) {
+  .topbar:has(.relatorios-menu-wrap:not([hidden])) {
+    gap: 6px;
+    padding: 8px;
+  }
+
+  .topbar:has(.relatorios-menu-wrap:not([hidden])) .logo-gge {
+    height: 22px;
+  }
+
+  .topbar:has(.relatorios-menu-wrap:not([hidden])) .topbar-title {
+    font-size: 13.5px;
+  }
+
+  .topbar:has(.relatorios-menu-wrap:not([hidden])) .topbar-controles,
+  .topbar:has(.relatorios-menu-wrap:not([hidden])) .menu-mobile-wrap:not([hidden]) {
+    gap: 5px;
+  }
+
+  .topbar:has(.relatorios-menu-wrap:not([hidden])) .btn-tema-operacional,
+  .topbar:has(.relatorios-menu-wrap:not([hidden])) .btn-menu-mobile {
+    width: 34px;
+    height: 34px;
+  }
+}
+
+
+/* Ícone Performance marcado quando a Performance está aberta */
+.btn-performance-mobile.ativo {
+  background: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.55);
+}
+
+
+/* 361–400px: três ícones + título exigem um cabeçalho levemente mais compacto */
+@media (min-width: 361px) and (max-width: 400px) {
+  .topbar:has(.relatorios-menu-wrap:not([hidden])) {
+    gap: 7px;
+    padding: 8px 10px;
+  }
+
+  .topbar:has(.relatorios-menu-wrap:not([hidden])) .logo-gge {
+    height: 26px;
+  }
+
+  .topbar:has(.relatorios-menu-wrap:not([hidden])) .topbar-title {
+    font-size: 15px;
+  }
+
+  .topbar:has(.relatorios-menu-wrap:not([hidden])) .topbar-controles,
+  .topbar:has(.relatorios-menu-wrap:not([hidden])) .menu-mobile-wrap:not([hidden]) {
+    gap: 6px;
+  }
+
+  .topbar:has(.relatorios-menu-wrap:not([hidden])) .btn-tema-operacional,
+  .topbar:has(.relatorios-menu-wrap:not([hidden])) .btn-menu-mobile {
+    width: 36px;
+    height: 36px;
+  }
+}
+
+
+/* ===================== CELULAR: SEÇÃO DOS DIAGRAMADORES ===================== */
+/* Desktop/tablet: nada novo aparece (a tabela continua igual) */
+.diag-mobile {
+  display: none;
+}
+
+.diag-painel-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 200; /* acima do cabeçalho (100), abaixo dos modais (300) */
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(11, 46, 79, 0.45);
+}
+
+.diag-painel-overlay.oculto {
+  display: none;
+}
+
+.diag-painel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 640px;
+  max-height: 92vh;
+  max-height: 92dvh;
+  background: var(--branco);
+  border-radius: 18px 18px 0 0;
+  box-shadow: 0 -10px 30px rgba(11, 46, 79, 0.25);
+  padding-bottom: env(safe-area-inset-bottom);
+  animation: diag-painel-subir 220ms cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+@keyframes diag-painel-subir {
+  from { transform: translateY(40px); opacity: 0.6; }
+  to { transform: none; opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .diag-painel { animation: none; }
+}
+
+.diag-painel-topo {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 14px 12px 8px 16px;
+  border-bottom: 1px solid var(--cinza-borda);
+}
+
+.diag-painel-alca {
+  position: absolute;
+  top: 5px;
+  left: 50%;
+  width: 40px;
+  height: 4px;
+  margin-left: -20px;
+  border-radius: 4px;
+  background: var(--cinza-borda);
+}
+
+.diag-painel-topo h2 {
+  margin: 0;
+  font-size: 16px;
+  color: var(--azul-escuro);
+}
+
+.diag-painel-topo .btn-fechar {
+  min-width: 40px;
+  min-height: 40px;
+}
+
+/* Foto + nome + botão Férias (o próprio elemento da tabela) */
+.diag-painel-pessoa {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--cinza-borda);
+}
+
+.diag-painel-pessoa .tabela-diagramador {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  text-align: left;
+}
+
+.diag-painel-pessoa .tabela-diagramador-nome {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 15px;
+}
+
+.diag-painel-conteudo {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  padding: 12px 12px 20px;
+}
+
+/* Linhas da tabela apresentadas como cards verticais */
+.diag-painel-tabela,
+.diag-painel-tabela tbody,
+.diag-painel-tabela tr {
+  display: block;
+  width: 100%;
+}
+
+.diag-painel-tabela {
+  min-width: 0 !important; /* a tabela do desktop tem largura mínima; aqui é uma lista */
+  width: 100% !important;
+  table-layout: auto;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.diag-painel-tabela tbody tr {
+  margin: 0 0 12px;
+  padding: 6px 12px;
+  border: 1px solid var(--cinza-borda);
+  border-radius: 12px;
+  background: var(--branco);
+  box-shadow: none;
+}
+
+.diag-painel-tabela tbody tr.linha-atrasada {
+  border-left: 4px solid var(--vermelho);
+}
+
+/* só um card vazio ("Nova demanda"); os demais vazios ficam ocultos */
+.diag-painel-tabela tbody tr.linha-vazia ~ tr.linha-vazia {
+  display: none;
+}
+
+.diag-painel-tabela tbody tr.linha-vazia::before,
+.diag-painel-tabela tbody tr.linha-temporaria::before {
+  content: "Nova demanda";
+  display: block;
+  padding: 6px 0 4px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--azul-medio, #1e6495);
+}
+
+.diag-painel-tabela tbody tr.linha-temporaria::before {
+  content: "Nova demanda (salvando…)";
+}
+
+.diag-painel-tabela tbody tr.linha-vazia .campo-tabela {
+  opacity: 1;
+}
+
+.diag-painel-tabela tbody tr td {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  padding: 6px 0;
+  border: 0;
+  border-bottom: 1px solid var(--cinza-borda);
+  background: transparent !important;
+  box-shadow: none !important;
+  text-align: left;
+}
+
+.diag-painel-tabela tbody tr td:last-child {
+  border-bottom: 0;
+}
+
+.diag-painel-tabela tbody tr td::before {
+  content: attr(data-rotulo);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--cinza-texto);
+}
+
+.diag-painel-tabela tbody tr td.td-diagramador {
+  display: none;
+}
+
+.diag-painel-tabela .campo-tabela,
+.diag-painel-tabela .campo-tabela-data,
+.diag-painel-tabela .campo-tabela-texto {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  font-size: 14px;
+}
+
+.diag-painel-tabela .atividade-select-wrap {
+  min-height: 40px;
+}
+
+.diag-painel-tabela .atividade-select-texto {
+  font-size: 14px;
+}
+
+.diag-painel-tabela .btn-excluir-demanda {
+  justify-self: start;
+  min-height: 36px;
+}
+
+@media (max-width: 600px) {
+  /* a tabela horizontal dá lugar aos cartões */
+  #tela-operacional .quadro {
+    display: none;
+  }
+
+  .diag-mobile {
+    display: block;
+    margin: 4px 14px 24px;
+  }
+
+  .diag-mobile-titulo {
+    margin: 0 0 10px;
+    font-size: 17px;
+    color: var(--azul-escuro);
+  }
+
+  .diag-mobile-lista {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .diag-mobile-cartao {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 14px 8px 12px;
+    border: 1px solid var(--cinza-borda);
+    border-radius: 14px;
+    background: var(--branco);
+    color: var(--azul-escuro);
+    font: inherit;
+    text-align: center;
+    cursor: pointer;
+    box-shadow: var(--sombra);
+    transition: border-color var(--trans), box-shadow var(--trans);
+  }
+
+  .diag-mobile-cartao .perf-avatar {
+    width: 60px;
+    height: 60px;
+    font-size: 18px;
+  }
+
+  .diag-mobile-textos {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .diag-mobile-nome {
+    font-size: 13.5px;
+    font-weight: 600;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+
+  .diag-mobile-ferias {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #fef3c7;
+    color: #92400e;
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  .diag-mobile-ferias-programadas {
+    background: #ede7fb;
+    color: #4c2f91;
+  }
+
+  .diag-mobile-cartao:focus-visible {
+    outline: 2px solid var(--azul-medio, #1e6495);
+    outline-offset: 2px;
+  }
+
+  .diag-mobile-cartao.selecionado {
+    border-color: var(--azul-medio, #1e6495);
+    box-shadow: 0 0 0 2px rgba(30, 100, 149, 0.25);
+  }
+
+  .diag-mobile-vazio {
+    grid-column: 1 / -1;
+    color: var(--cinza-texto);
+  }
+
+  body.diag-painel-aberto {
+    overflow: hidden;
+  }
+
+  /* cabeçalho compacto na tela operacional: [logo] KANBAN - SGGE ..... [lua/sol] */
+  body.cabecalho-compacto .topbar {
+    flex-wrap: nowrap;
+    gap: 10px;
+    padding: 8px 14px;
+  }
+
+  body.cabecalho-compacto .topbar .logo-gge {
+    height: 30px;
+  }
+
+  body.cabecalho-compacto .topbar .topbar-title {
+    min-width: 0;
+    margin-left: 0;
+    font-size: 16px;
+  }
+
+  body.cabecalho-compacto .topbar .topbar-title-btn {
+    white-space: nowrap;
+  }
+
+  body.cabecalho-compacto .topbar .topbar-controles {
+    width: auto;
+    flex: 0 0 auto;
+  }
+
+  body.cabecalho-compacto .topbar .btn-tema-operacional {
+    width: 38px;
+    height: 38px;
+  }
+
+  /* botões e filtros da tela operacional: grade de 2 colunas */
+  body.tela-tabela .acoes-botoes {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  body.tela-tabela .acoes-botoes .btn-primario {
+    width: 100%;
+    min-height: 44px;
+    justify-content: center;
+    white-space: normal;
+    line-height: 1.2;
+  }
+
+  body.tela-tabela .filtros {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  body.tela-tabela .filtros > * {
+    width: 100%;
+    min-width: 0;
+  }
+
+  body.tela-tabela .filtros > *:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Tema escuro */
+html[data-tema="escuro"] body.modo-operacional .diag-painel {
+  background: var(--tema-superficie);
+  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.5);
+}
+
+html[data-tema="escuro"] body.modo-operacional .diag-painel-overlay {
+  background: rgba(0, 0, 0, 0.55);
+}
+
+html[data-tema="escuro"] body.modo-operacional .diag-painel-topo h2,
+html[data-tema="escuro"] body.modo-operacional .diag-mobile-titulo,
+html[data-tema="escuro"] body.modo-operacional .diag-mobile-cartao {
+  color: var(--tema-texto);
+}
+
+html[data-tema="escuro"] body.modo-operacional .diag-painel-tabela tbody tr,
+html[data-tema="escuro"] body.modo-operacional .diag-mobile-cartao {
+  background: var(--tema-superficie-2);
+  border-color: var(--cinza-borda);
+}
+
+html[data-tema="escuro"] body.modo-operacional .diag-painel-tabela tbody tr td::before {
+  color: #8fa3b8;
+}
+
+html[data-tema="escuro"] body.modo-operacional .diag-painel-tabela tbody tr.linha-vazia::before,
+html[data-tema="escuro"] body.modo-operacional .diag-painel-tabela tbody tr.linha-temporaria::before {
+  color: #8cc4ff;
+}
+
+html[data-tema="escuro"] body.modo-operacional .diag-mobile-cartao.selecionado {
+  border-color: #8cc4ff;
+  box-shadow: 0 0 0 2px rgba(140, 196, 255, 0.25);
+}
+
+
+/* Painel do celular: anula as bordas de bloco da tabela do desktop dentro dos cards */
+.diag-painel-tabela tbody tr td,
+.diag-painel-tabela tbody tr.inicio-bloco td,
+.diag-painel-tabela tbody tr.fim-bloco td {
+  border-top: 0 !important;
+  border-left: 0 !important;
+  border-right: 0 !important;
+  border-bottom: 1px solid var(--cinza-borda) !important;
+  box-shadow: none !important;
+}
+
+.diag-painel-tabela tbody tr td:last-child {
+  border-bottom: 0 !important;
+}
+
+.diag-painel-tabela tbody tr td .etiqueta-status {
+  justify-self: start;
+}
+
+
+/* ===================== KANBAN VISUAL — CELULAR ===================== */
+/* Desktop: só a linha de texto de sempre */
+.kanban-cartao,
+.kanban-vazio-mobile {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  .tela-kanban-visual {
+    margin: 12px 14px 28px;
+  }
+
+  /* controles em coluna: Voltar, título, filtros */
+  .kanban-visual-cabecalho {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .kanban-cabecalho-esquerda {
+    justify-self: auto;
+  }
+
+  #btn-voltar-tabela {
+    min-height: 40px;
+  }
+
+  .kanban-visual-cabecalho .kanban-visual-titulo {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.3;
+    text-align: left;
+  }
+
+  .kanban-visual-cabecalho .kanban-filtro-diagramadores {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    padding: 2px 2px 6px;
+    scrollbar-width: thin;
+  }
+
+  .kanban-filtro-opcao {
+    flex: 0 0 auto;
+  }
+
+  .kanban-visual-grade {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .kanban-coluna-corpo,
+  .kanban-coluna-finalizado .kanban-coluna-corpo {
+    min-height: 0;
+    padding: 8px;
+  }
+
+  .kanban-coluna-titulo {
+    padding: 9px 14px;
+    font-size: 12.5px;
+  }
+
+  /* a linha de texto dá lugar ao cartão */
+  .kanban-item {
+    padding: 0;
+    border-bottom: 0;
+    white-space: normal;
+    overflow: visible;
+  }
+
+  .kanban-item + .kanban-item {
+    margin-top: 8px;
+  }
+
+  .kanban-item:hover {
+    background: transparent;
+  }
+
+  .kanban-item-texto,
+  .kanban-vazio-desktop {
+    display: none;
+  }
+
+  .kanban-vazio-mobile {
+    display: inline;
+  }
+
+  .kanban-coluna-vazio {
+    padding: 4px 6px;
+  }
+
+  .kanban-cartao {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 1px solid var(--cinza-borda);
+    border-left: 4px solid var(--azul-medio, #1e6495);
+    border-radius: 10px;
+    background: var(--branco);
+    color: var(--azul-escuro);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .kanban-coluna-pausado .kanban-cartao { border-left-color: var(--laranja); }
+  .kanban-coluna-prioridade .kanban-cartao { border-left-color: var(--amarelo); }
+  .kanban-coluna-finalizado .kanban-cartao { border-left-color: var(--verde); }
+  .kanban-coluna-backlog .kanban-cartao { border-left-color: var(--azul-escuro); }
+
+  .kanban-cartao:active {
+    background: var(--cinza-claro);
+  }
+
+  .kanban-cartao:focus-visible {
+    outline: 2px solid var(--azul-medio, #1e6495);
+    outline-offset: 2px;
+  }
+
+  .kanban-cartao-topo {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    width: 100%;
+  }
+
+  .kanban-cartao-atividade {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 13.5px;
+    font-weight: 700;
+    line-height: 1.3;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .kanban-cartao-mais {
+    flex: 0 0 auto;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--azul-claro);
+    color: var(--azul-medio, #1e6495);
+    font-size: 11.5px;
+    font-weight: 700;
+  }
+
+  .kanban-cartao-diagramador {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--azul-medio, #1e6495);
+  }
+
+  .kanban-cartao-meta {
+    font-size: 12px;
+    color: var(--cinza-texto);
+    overflow-wrap: anywhere;
+  }
+
+  .kanban-cartao-etapa {
+    margin-top: 3px;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: var(--cinza-claro);
+    color: var(--cinza-texto);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+}
+
+/* Painel "Detalhes da atividade" (somente consulta) */
+.kanban-detalhe-pessoa {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+}
+
+.kanban-detalhe-pessoa strong {
+  flex: 1 1 auto;
+  font-size: 15px;
+  color: var(--azul-escuro);
+}
+
+.kanban-detalhe-pessoa .kanban-cartao-etapa {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--azul-claro);
+  color: var(--azul-medio, #1e6495);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.kanban-detalhe-bloco {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--cinza-borda);
+  border-radius: 12px;
+}
+
+.kanban-detalhe-bloco h3 {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--cinza-texto);
+}
+
+.kanban-detalhe-bloco dl {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 8px 10px;
+  margin: 0;
+}
+
+.kanban-detalhe-bloco dt {
+  font-size: 12.5px;
+  color: var(--cinza-texto);
+}
+
+.kanban-detalhe-bloco dd {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--azul-escuro);
+  overflow-wrap: anywhere;
+}
+
+.kanban-detalhe-bloco ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.kanban-detalhe-bloco li + li {
+  margin-top: 4px;
+}
+
+/* Tema escuro */
+html[data-tema="escuro"] body.modo-operacional .kanban-cartao {
+  background: var(--tema-superficie-2);
+  border-color: var(--cinza-borda);
+  color: var(--tema-texto);
+}
+
+html[data-tema="escuro"] body.modo-operacional .kanban-cartao-diagramador,
+html[data-tema="escuro"] body.modo-operacional .kanban-cartao-mais {
+  color: #8cc4ff;
+}
+
+html[data-tema="escuro"] body.modo-operacional .kanban-cartao-mais,
+html[data-tema="escuro"] body.modo-operacional .kanban-detalhe-pessoa .kanban-cartao-etapa {
+  background: #17304a;
+}
+
+html[data-tema="escuro"] body.modo-operacional .kanban-cartao-etapa {
+  background: #10202f;
+  color: #a9c1d9;
+}
+
+html[data-tema="escuro"] body.modo-operacional .kanban-detalhe-pessoa .kanban-cartao-etapa {
+  color: #8cc4ff;
+}
+
+html[data-tema="escuro"] body.modo-operacional .kanban-detalhe-pessoa strong,
+html[data-tema="escuro"] body.modo-operacional .kanban-detalhe-bloco dd {
+  color: var(--tema-texto);
+}
+
+html[data-tema="escuro"] body.modo-operacional .kanban-detalhe-bloco {
+  border-color: var(--cinza-borda);
+  background: var(--tema-superficie-2);
+}
+
+html[data-tema="escuro"] body.modo-operacional .kanban-detalhe-bloco h3,
+html[data-tema="escuro"] body.modo-operacional .kanban-detalhe-bloco dt {
+  color: #8fa3b8;
+}
+
+
+/* Kanban no celular: colunas muito longas (ex.: Finalizado com centenas de cartões) rolam
+   por dentro, sem esconder nenhum cartão e sem transformar a página numa rolagem enorme */
+@media (max-width: 600px) {
+  .kanban-coluna-corpo,
+  .kanban-coluna-finalizado .kanban-coluna-corpo {
+    max-height: 65vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+
+/* ===================== PERFORMANCE — ANÁLISE DO DIAGRAMADOR ===================== */
+/* Nome do mapa como botão: no desktop mantém a aparência de texto (só ganha o clique) */
+.perf-mapa-btn-analise {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.perf-mapa-btn-analise .perf-mapa-nome-texto {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.perf-mapa-btn-analise:hover .perf-mapa-nome-texto {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.perf-mapa-btn-analise:focus-visible {
+  outline: 2px solid var(--azul-medio, #1e6495);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* linha selecionada: destaque só no nome (células intactas) */
+.perf-mapa-linha-selecionada .perf-mapa-nome {
+  box-shadow: inset 3px 0 0 var(--azul-medio, #1e6495), 3px 0 0 var(--branco);
+  color: var(--azul-medio, #1e6495);
+}
+
+@media (max-width: 600px) {
+  .perf-mapa-btn-analise {
+    flex: 1 1 auto;
+    gap: 12px;
+  }
+}
+
+.analise-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 190; /* abaixo dos detalhes da demanda (200) e dos modais (300) */
+  display: flex;
+  justify-content: flex-end;
+  background: rgba(11, 46, 79, 0.28);
+}
+
+.analise-overlay.oculto {
+  display: none;
+}
+
+.analise-painel {
+  display: flex;
+  flex-direction: column;
+  width: min(460px, 100vw);
+  height: 100%;
+  background: var(--branco);
+  border-left: 1px solid var(--cinza-borda);
+  box-shadow: -12px 0 32px rgba(11, 46, 79, 0.18);
+  animation: analise-entrar 220ms cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+@keyframes analise-entrar {
+  from { transform: translateX(40px); opacity: 0.6; }
+  to { transform: none; opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .analise-painel { animation: none; }
+}
+
+.analise-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 14px 14px 14px 20px;
+  background: #0b2e4f;
+}
+
+.analise-topo h2 {
+  margin: 0;
+  font-size: 17px;
+  color: #ffffff;
+}
+
+.analise-topo .btn-fechar {
+  min-width: 40px;
+  min-height: 40px;
+  color: #dbe4ee;
+}
+
+.analise-topo .btn-fechar:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.analise-conteudo {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px 20px 24px;
+}
+
+.analise-pessoa {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+.analise-pessoa .perf-avatar {
+  width: 56px;
+  height: 56px;
+  font-size: 17px;
+}
+
+.analise-pessoa-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.analise-nome {
+  font-size: 17px;
+  color: var(--azul-escuro);
+}
+
+.analise-linha {
+  font-size: 12.5px;
+  color: var(--cinza-texto);
+}
+
+.analise-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.analise-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--cinza-borda);
+  border-left: 4px solid var(--azul-medio, #1e6495);
+  border-radius: 10px;
+  background: var(--branco);
+}
+
+.analise-card-titulo {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--cinza-texto);
+}
+
+.analise-card-valor {
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--azul-escuro);
+  white-space: nowrap;
+}
+
+.analise-card-desc,
+.analise-card-nota {
+  font-size: 11.5px;
+  line-height: 1.3;
+  color: var(--cinza-texto);
+}
+
+.analise-card-nota {
+  color: #92400e;
+}
+
+.analise-secao {
+  margin: 0 0 16px;
+  padding: 14px;
+  border: 1px solid var(--cinza-borda);
+  border-radius: 12px;
+}
+
+.analise-secao-titulo {
+  margin: 0 0 12px;
+  font-size: 14px;
+  color: var(--azul-escuro);
+}
+
+.analise-vazio {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--cinza-texto);
+}
+
+.analise-nota {
+  margin: 10px 0 0;
+  font-size: 11.5px;
+  color: var(--cinza-texto);
+}
+
+.analise-top {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.analise-top-item {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.analise-top-item:hover {
+  background: var(--cinza-claro);
+}
+
+.analise-top-item:focus-visible {
+  outline: 2px solid var(--azul-medio, #1e6495);
+  outline-offset: 1px;
+}
+
+.analise-top-topo {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.analise-top-nome {
+  min-width: 0;
+  font-size: 12.5px;
+  color: var(--azul-escuro);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.analise-top-valor {
+  flex: 0 0 auto;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--azul-escuro);
+  white-space: nowrap;
+}
+
+.analise-top-trilho {
+  display: block;
+  height: 10px;
+  border-radius: 5px;
+  background: #e6edf5;
+  overflow: hidden;
+}
+
+.analise-top-barra {
+  display: block;
+  height: 100%;
+  border-radius: 5px;
+  background: #1e6495;
+}
+
+.analise-dist {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  align-items: end;
+}
+
+.analise-dist-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.analise-dist-area {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  width: 100%;
+  height: 130px;
+}
+
+.analise-dist-valor {
+  margin-bottom: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--azul-escuro);
+}
+
+.analise-dist-barra {
+  display: block;
+  width: 70%;
+  min-height: 2px;
+  border-radius: 5px 5px 0 0;
+  background: #1e6495;
+}
+
+.analise-dist-rotulo {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--cinza-texto);
+  white-space: nowrap;
+}
+
+.analise-frase {
+  margin: 0 0 6px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--cinza-texto);
+}
+
+body.analise-aberta {
+  overflow: hidden;
+}
+
+/* Celular: painel inferior quase em tela cheia */
+@media (max-width: 600px) {
+  .analise-overlay {
+    align-items: flex-end;
+    justify-content: center;
+  }
+
+  .analise-painel {
+    width: 100%;
+    height: 94vh;
+    height: 94dvh;
+    border-left: 0;
+    border-radius: 18px 18px 0 0;
+    overflow: hidden;
+    padding-bottom: env(safe-area-inset-bottom);
+    animation-name: diag-painel-subir;
+  }
+
+  .analise-conteudo {
+    padding: 14px 14px 22px;
+  }
+
+  .analise-card-valor {
+    font-size: 21px;
+  }
+
+  .analise-dist {
+    gap: 4px;
+  }
+
+  .analise-dist-rotulo {
+    font-size: 10.5px;
+  }
+}
+
+/* Tema escuro */
+html[data-tema="escuro"] body.modo-operacional .analise-painel {
+  background: var(--tema-superficie);
+  border-color: var(--cinza-borda);
+  box-shadow: -12px 0 32px rgba(0, 0, 0, 0.5);
+}
+
+html[data-tema="escuro"] body.modo-operacional .analise-overlay {
+  background: rgba(0, 0, 0, 0.45);
+}
+
+html[data-tema="escuro"] body.modo-operacional .analise-nome,
+html[data-tema="escuro"] body.modo-operacional .analise-card-valor,
+html[data-tema="escuro"] body.modo-operacional .analise-secao-titulo,
+html[data-tema="escuro"] body.modo-operacional .analise-top-nome,
+html[data-tema="escuro"] body.modo-operacional .analise-top-valor,
+html[data-tema="escuro"] body.modo-operacional .analise-dist-valor {
+  color: var(--tema-texto);
+}
+
+html[data-tema="escuro"] body.modo-operacional .analise-card,
+html[data-tema="escuro"] body.modo-operacional .analise-secao {
+  background: var(--tema-superficie-2);
+  border-color: var(--cinza-borda);
+}
+
+html[data-tema="escuro"] body.modo-operacional .analise-card {
+  border-left-color: #3f8fdc;
+}
+
+html[data-tema="escuro"] body.modo-operacional .analise-card-nota {
+  color: #f5cf7a;
+}
+
+html[data-tema="escuro"] body.modo-operacional .analise-top-trilho {
+  background: #23364b;
+}
+
+html[data-tema="escuro"] body.modo-operacional .analise-top-barra,
+html[data-tema="escuro"] body.modo-operacional .analise-dist-barra {
+  background: #3f8fdc;
+}
+
+html[data-tema="escuro"] body.modo-operacional .analise-top-item:hover {
+  background: #17304a;
+}
+
+html[data-tema="escuro"] body.modo-operacional .perf-mapa-linha-selecionada .perf-mapa-nome {
+  color: #8cc4ff;
+  box-shadow: inset 3px 0 0 #8cc4ff, 3px 0 0 var(--tema-superficie);
 }
